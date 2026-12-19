@@ -55,6 +55,7 @@ public partial class MainWindow : Window
             "Главная" => "Мультимедиа-панель для твоего грузовика",
             "Карты" => "Яндекс Карты — навигация и маршруты",
             "Музыка" => "Локальный плеер — музыка без подписки",
+            "VK Музыка" => "Онлайн-музыка VK — подборки, рекомендации и радио",
             "Радио" => "Онлайн-радиостанции",
             "VK Видео" => "VK Видео — ролики и трансляции",
             "Браузер" => "Интернет-браузер CurPlay",
@@ -86,6 +87,7 @@ public partial class MainWindow : Window
     private static string GetPageUrl(string page) => page switch
     {
         "Карты" => "https://yandex.ru/maps",
+        "VK Музыка" => "https://music.vk.com/",
         
         "Радио" => "https://top-radio.ru",
         "VK Видео" => "https://vkvideo.ru",
