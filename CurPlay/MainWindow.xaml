@@ -8,6 +8,20 @@
 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"><StackPanel Margin="30">
 <Grid Margin="0,0,0,24"><StackPanel><TextBlock x:Name="PageTitle" Text="Добро пожаловать в CurPlay" FontSize="27" FontWeight="SemiBold" Foreground="White"/><TextBlock x:Name="PageSubtitle" Text="Мультимедиа-панель для твоего грузовика" Foreground="{StaticResource MutedBrush}" FontSize="13" Margin="0,6,0,0"/></StackPanel><Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#183A37" CornerRadius="14" Padding="12,7"><StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"/><TextBlock Text="  СИСТЕМА ГОТОВА" Foreground="#9BE4CE" FontSize="10" FontWeight="Bold"/></StackPanel></Border></Grid>
 <Border Background="{StaticResource PanelBrush}" CornerRadius="18" Padding="22" Margin="0,0,0,18"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel VerticalAlignment="Center"><TextBlock Text="ТВОЯ ДОРОГА. ТВОЯ МУЗЫКА." Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="Bold"/><TextBlock Text="Всё нужное — на одном экране" Foreground="White" FontSize="23" FontWeight="SemiBold" Margin="0,8,0,5"/><TextBlock Text="CurPlay создаётся как собственная мультимедийная система для ETS2." Foreground="{StaticResource MutedBrush}" FontSize="13" TextWrapping="Wrap"/></StackPanel><Border Grid.Column="1" Background="#29465A" CornerRadius="16" Width="110" Height="110" Margin="20,0,0,0"><TextBlock Text="CP" FontSize="43" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></Grid></Border>
+<Border Background="{StaticResource PanelBrush}" CornerRadius="16" Padding="18" Margin="0,0,0,18">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel>
+      <TextBlock Text="EURO TRUCK SIMULATOR 2" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/>
+      <TextBlock x:Name="GameStatusText" Text="Проверяем состояние игры..." Foreground="White" FontSize="17" FontWeight="SemiBold" Margin="0,7,0,3"/>
+      <TextBlock x:Name="GamePathStatusText" Text="Путь к игре можно указать в настройках." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
+      <Button x:Name="LaunchGameButton" Content="Запустить ETS2" Click="LaunchGame_Click" Margin="0,0,8,0"/>
+      <Button Content="Настроить" Click="GameSettings_Click" Background="#26394C"/>
+    </StackPanel>
+  </Grid>
+</Border>
 <TextBlock Text="ПРИЛОЖЕНИЯ" Foreground="{StaticResource MutedBrush}" FontSize="11" FontWeight="Bold" Margin="2,4,0,12"/>
 <UniformGrid Columns="3" Rows="2" Margin="0,0,0,18">
 <Button Click="AppTile_Click" Tag="Карты" Background="{StaticResource PanelBrush}" Margin="0,0,10,10" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="⌖" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Карты" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Маршрут и навигация" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
