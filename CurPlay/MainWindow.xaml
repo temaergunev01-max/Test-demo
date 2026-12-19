@@ -71,6 +71,14 @@
           </Border>
           <TextBlock x:Name="NowPlayingTitle" Text="Ничего не воспроизводится" Foreground="White" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,5"/>
           <TextBlock x:Name="NowPlayingSubtitle" Text="Добавь аудиофайлы в плейлист" Foreground="{StaticResource MutedBrush}" FontSize="12" TextAlignment="Center"/>
+          <StackPanel Margin="8,16,8,0">
+            <Slider x:Name="PlaybackProgress" Minimum="0" Maximum="1" Value="0"
+                    ValueChanged="PlaybackProgress_ValueChanged" IsMoveToPointEnabled="True"/>
+            <Grid>
+              <TextBlock x:Name="PlaybackPositionText" Text="00:00" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+              <TextBlock x:Name="PlaybackDurationText" Text="00:00" Foreground="{StaticResource MutedBrush}" FontSize="10" HorizontalAlignment="Right"/>
+            </Grid>
+          </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
             <Button Content="|◀" Click="PreviousTrack_Click" Width="48" Margin="0,0,8,0"/>
             <Button x:Name="PlayPauseButton" Content="▶" Click="PlayPause_Click" Width="58" Margin="0,0,8,0" Background="{StaticResource AccentBrush}" Foreground="#092019"/>
@@ -93,5 +101,5 @@
     <TextBlock Grid.Row="2" Text="Поддержка форматов зависит от кодеков Windows. Файлы остаются на твоём компьютере." Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="2,14,2,0"/>
   </Grid>
   <MediaElement x:Name="AudioPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Visibility="Collapsed"
-                MediaEnded="AudioPlayer_MediaEnded" MediaFailed="AudioPlayer_MediaFailed"/>
+                MediaOpened="AudioPlayer_MediaOpened" MediaEnded="AudioPlayer_MediaEnded" MediaFailed="AudioPlayer_MediaFailed"/>
 </Grid></Grid></Grid></Window>

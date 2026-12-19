@@ -15,6 +15,8 @@ public partial class MainWindow : Window
 {
     private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly DispatcherTimer _playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
     private readonly List<string> _musicFiles = [];
     private int _currentTrackIndex = -1;
@@ -24,8 +26,9 @@ public partial class MainWindow : Window
         InitializeComponent();
         LoadAppearanceAndMusic();
         _gameStatusTimer.Tick += (_, _) => RefreshGameStatus();
+        _playbackTimer.Tick += (_, _) => UpdatePlaybackProgress();
         Loaded += (_, _) => RefreshGameStatus();
-        Closed += (_, _) => _gameStatusTimer.Stop();
+        Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); };
         _gameStatusTimer.Start();
     }
 
@@ -329,6 +332,10 @@ public partial class MainWindow : Window
     private void ClearPlaylist_Click(object sender, RoutedEventArgs e)
     {
         AudioPlayer.Stop();
+        _playbackTimer.Stop();
+        PlaybackProgress.Value = 0;
+        PlaybackPositionText.Text = "00:00";
+        PlaybackDurationText.Text = "00:00";
         _musicFiles.Clear();
         _currentTrackIndex = -1;
         SaveMusicFiles();
@@ -369,6 +376,9 @@ public partial class MainWindow : Window
         MusicPlaylist.SelectedIndex = index;
         AudioPlayer.Stop();
         AudioPlayer.Source = new Uri(_musicFiles[index]);
+        PlaybackProgress.Value = 0;
+        PlaybackPositionText.Text = "00:00";
+        PlaybackDurationText.Text = "00:00";
         NowPlayingTitle.Text = System.IO.Path.GetFileNameWithoutExtension(_musicFiles[index]);
         NowPlayingSubtitle.Text = "Локальный файл";
         if (play)
@@ -408,10 +418,52 @@ public partial class MainWindow : Window
             SelectTrack((_currentTrackIndex + 1) % _musicFiles.Count, true);
     }
 
+    private void AudioPlayer_MediaOpened(object sender, RoutedEventArgs e)
+    {
+        if (AudioPlayer.NaturalDuration.HasTimeSpan)
+        {
+            var duration = AudioPlayer.NaturalDuration.TimeSpan;
+            PlaybackProgress.Maximum = Math.Max(1, duration.TotalSeconds);
+            PlaybackDurationText.Text = FormatTime(duration);
+            _playbackTimer.Start();
+        }
+    }
+
+    private void UpdatePlaybackProgress()
+    {
+        if (!AudioPlayer.NaturalDuration.HasTimeSpan || AudioPlayer.Source is null)
+            return;
+
+        _updatingPlaybackProgress = true;
+        PlaybackProgress.Value = Math.Clamp(AudioPlayer.Position.TotalSeconds, 0, PlaybackProgress.Maximum);
+        PlaybackPositionText.Text = FormatTime(AudioPlayer.Position);
+        _updatingPlaybackProgress = false;
+    }
+
+    private void PlaybackProgress_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingPlaybackProgress || AudioPlayer.Source is null)
+            return;
+
+        try
+        {
+            AudioPlayer.Position = TimeSpan.FromSeconds(PlaybackProgress.Value);
+            PlaybackPositionText.Text = FormatTime(AudioPlayer.Position);
+        }
+        catch (InvalidOperationException)
+        {
+            // Media duration may not be available until MediaOpened.
+        }
+    }
+
+    private static string FormatTime(TimeSpan value) =>
+        value.TotalHours >= 1 ? value.ToString(@"h\:mm\:ss") : value.ToString(@"mm\:ss");
+
     private void AudioPlayer_MediaEnded(object sender, RoutedEventArgs e) => NextTrack_Click(sender, e);
 
     private void AudioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
     {
+        _playbackTimer.Stop();
         NowPlayingSubtitle.Text = "Не удалось открыть этот аудиофайл.";
         PlayPauseButton.Content = "▶";
     }
