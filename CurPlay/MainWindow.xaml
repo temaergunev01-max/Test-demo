@@ -82,7 +82,7 @@
         <DockPanel>
           <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="ПЛЕЙЛИСТ" Foreground="{StaticResource MutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-            <Button Content="Очистить" Click="ClearPlaylist_Click" Margin="Auto,0,0,0" Padding="10,6" FontSize="11"/>
+            <Button Content="Очистить" Click="ClearPlaylist_Click" HorizontalAlignment="Right" Padding="10,6" FontSize="11"/>
           </StackPanel>
           <ListBox x:Name="MusicPlaylist" Background="Transparent" BorderThickness="0" Foreground="White"
                    SelectionChanged="MusicPlaylist_SelectionChanged" DisplayMemberPath="DisplayName"/>

@@ -62,6 +62,15 @@ public partial class MainWindow : Window
             _ => "Мультимедиа-панель CurPlay"
         };
 
+        if (page == "Музыка")
+        {
+            HomePage.Visibility = Visibility.Collapsed;
+            BrowserPage.Visibility = Visibility.Collapsed;
+            PlayerPage.Visibility = Visibility.Visible;
+            return;
+        }
+
+        PlayerPage.Visibility = Visibility.Collapsed;
         if (page == "Главная")
         {
             BrowserPage.Visibility = Visibility.Collapsed;
