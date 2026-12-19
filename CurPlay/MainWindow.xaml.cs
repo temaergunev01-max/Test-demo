@@ -49,13 +49,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (page == "MusiMuX")\n        {\n            LaunchMusiMuX();\n            return;\n        }\n\n        PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
+        if (page == "MusiMuX")
+        {
+            LaunchMusiMuX();
+            return;
+        }
+
+        PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
         PageSubtitle.Text = page switch
         {
             "Главная" => "Мультимедиа-панель для твоего грузовика",
             "Карты" => "Яндекс Карты — навигация и маршруты",
             "Музыка" => "Локальный плеер — музыка без подписки",
-            "VK Музыка" => "Онлайн-музыка VK — подборки, рекомендации и радио",
+            "MusiMuX" => "Онлайн-музыка в отдельном приложении MusiMuX",
             "Радио" => "Онлайн-радиостанции",
             "VK Видео" => "VK Видео — ролики и трансляции",
             "Браузер" => "Интернет-браузер CurPlay",
@@ -82,18 +88,12 @@ public partial class MainWindow : Window
         HomePage.Visibility = Visibility.Collapsed;
         BrowserPage.Visibility = Visibility.Visible;
 
-        var isVkMusicApp = page == "VK Музыка";
-        VkMusicHeader.Visibility = isVkMusicApp ? Visibility.Visible : Visibility.Collapsed;
-        BrowserToolbar.Visibility = isVkMusicApp ? Visibility.Collapsed : Visibility.Visible;
-        BrowserStatusText.Visibility = isVkMusicApp ? Visibility.Collapsed : Visibility.Visible;
-
         _ = NavigateToPageAsync(page);
     }
 
     private static string GetPageUrl(string page) => page switch
     {
         "Карты" => "https://yandex.ru/maps",
-        "VK Музыка" => "https://music.vk.com/",
         
         "Радио" => "https://top-radio.ru",
         "VK Видео" => "https://vkvideo.ru",
@@ -209,14 +209,6 @@ public partial class MainWindow : Window
     }
 
     private void BrowserReload_Click(object sender, RoutedEventArgs e)
-    {
-        if (_browserInitialized)
-            EmbeddedBrowser.CoreWebView2.Reload();
-    }
-
-    private void VkMusicHome_Click(object sender, RoutedEventArgs e) => ShowPage("Главная");
-
-    private void VkMusicReload_Click(object sender, RoutedEventArgs e)
     {
         if (_browserInitialized)
             EmbeddedBrowser.CoreWebView2.Reload();

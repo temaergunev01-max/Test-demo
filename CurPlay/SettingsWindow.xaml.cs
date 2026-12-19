@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
             _settingsService.Save(new AppSettings
             {
                 Ets2InstallPath = path,
+                MusiMuXPath = old.MusiMuXPath,
                 Theme = theme,
                 FullscreenMode = FullscreenCheckBox.IsChecked == true,
                 MusicFiles = old.MusicFiles
