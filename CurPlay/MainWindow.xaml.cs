@@ -49,7 +49,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
+        if (page == "MusiMuX")\n        {\n            LaunchMusiMuX();\n            return;\n        }\n\n        PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
         PageSubtitle.Text = page switch
         {
             "Главная" => "Мультимедиа-панель для твоего грузовика",
@@ -222,6 +222,56 @@ public partial class MainWindow : Window
             EmbeddedBrowser.CoreWebView2.Reload();
     }
 
+
+    private void LaunchMusiMuX()
+    {
+        var settings = _settingsService.Load();
+        var executable = settings.MusiMuXPath;
+
+        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Выбери установленный MusiMuX.exe",
+                Filter = "MusiMuX (MusiMuX.exe)|MusiMuX.exe|Программы (*.exe)|*.exe",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                MessageBox.Show(
+                    "Сначала установи MusiMuX из официального источника, затем выбери файл MusiMuX.exe.",
+                    "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            executable = dialog.FileName;
+            if (!string.Equals(Path.GetFileName(executable), "MusiMuX.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show("Выбран не MusiMuX.exe. Укажи исполняемый файл MusiMuX.",
+                    "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            settings.MusiMuXPath = executable;
+            _settingsService.Save(settings);
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(executable)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(executable)!
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось запустить MusiMuX: " + ex.Message,
+                "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private void LoadAppearanceAndMusic()
     {
