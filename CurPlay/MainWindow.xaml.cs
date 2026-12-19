@@ -54,7 +54,7 @@ public partial class MainWindow : Window
         {
             "Главная" => "Мультимедиа-панель для твоего грузовика",
             "Карты" => "Яндекс Карты — навигация и маршруты",
-            "Музыка" => "Яндекс Музыка — онлайн-воспроизведение",
+            "Музыка" => "Локальный плеер — музыка без подписки",
             "Радио" => "Онлайн-радиостанции",
             "VK Видео" => "VK Видео — ролики и трансляции",
             "Браузер" => "Интернет-браузер CurPlay",
@@ -86,7 +86,7 @@ public partial class MainWindow : Window
     private static string GetPageUrl(string page) => page switch
     {
         "Карты" => "https://yandex.ru/maps",
-        "Музыка" => "https://music.yandex.ru",
+        
         "Радио" => "https://top-radio.ru",
         "VK Видео" => "https://vkvideo.ru",
         "Погода" => "https://yandex.ru/pogoda",
@@ -367,7 +367,10 @@ public partial class MainWindow : Window
     {
         var settingsWindow = new SettingsWindow { Owner = this };
         if (settingsWindow.ShowDialog() == true)
+        {
+            LoadAppearanceAndMusic();
             RefreshGameStatus();
+        }
     }
 
     private void GameSettings_Click(object sender, RoutedEventArgs e) => OpenSettings();

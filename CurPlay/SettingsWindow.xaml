@@ -24,7 +24,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,12,0">
         <TextBlock Text="ОФОРМЛЕНИЕ ПЛАНШЕТА" Foreground="{StaticResource MutedBrush}" FontSize="11" FontWeight="Bold" Margin="0,0,0,7"/>
-        <ComboBox x:Name="ThemeComboBox" Height="40" SelectedIndex="0" Background="#142333" Foreground="#142333">
+        <ComboBox x:Name="ThemeComboBox" Height="40" SelectedIndex="0" Background="#142333" Foreground="White">
           <ComboBoxItem Content="WestPlay Dark — тёмная кабина" Tag="WestPlayDark"/>
           <ComboBoxItem Content="Carbon — графит" Tag="Carbon"/>
           <ComboBoxItem Content="Light — светлая тема" Tag="Light"/>
