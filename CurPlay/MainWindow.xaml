@@ -66,8 +66,11 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.8*"/></Grid.ColumnDefinitions>
       <Border Background="{StaticResource PanelBrush}" CornerRadius="18" Margin="0,0,14,0" Padding="20">
         <StackPanel VerticalAlignment="Center">
-          <Border Width="150" Height="150" Background="#263D50" CornerRadius="18" HorizontalAlignment="Center">
-            <TextBlock Text="♫" FontSize="76" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Border Width="190" Height="190" Background="#263D50" CornerRadius="18" HorizontalAlignment="Center" ClipToBounds="True">
+            <Grid>
+              <TextBlock x:Name="AlbumArtworkPlaceholder" Text="♫" FontSize="76" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image x:Name="AlbumArtwork" Stretch="UniformToFill" Visibility="Collapsed"/>
+            </Grid>
           </Border>
           <TextBlock x:Name="NowPlayingTitle" Text="Ничего не воспроизводится" Foreground="White" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,5"/>
           <TextBlock x:Name="NowPlayingSubtitle" Text="Добавь аудиофайлы в плейлист" Foreground="{StaticResource MutedBrush}" FontSize="12" TextAlignment="Center"/>

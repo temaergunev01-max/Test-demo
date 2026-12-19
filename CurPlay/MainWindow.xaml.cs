@@ -8,6 +8,8 @@ using CurPlay.Models;
 using System.Windows.Threading;
 using CurPlay.Services;
 using Microsoft.Web.WebView2.Core;
+using TagLib;
+using System.Windows.Media.Imaging;
 
 namespace CurPlay;
 
@@ -19,6 +21,7 @@ public partial class MainWindow : Window
     private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
     private readonly List<string> _musicFiles = [];
+    private readonly List<MusicTrack> _musicTracks = [];
     private int _currentTrackIndex = -1;
 
     public MainWindow()
@@ -311,6 +314,70 @@ public partial class MainWindow : Window
             brush.Color = parsed;
     }
 
+    private static MusicTrack ReadTrackMetadata(string path)
+    {
+        var track = new MusicTrack
+        {
+            Path = path,
+            Title = System.IO.Path.GetFileNameWithoutExtension(path),
+            Artist = string.Empty,
+            DisplayName = System.IO.Path.GetFileNameWithoutExtension(path)
+        };
+
+        try
+        {
+            using var file = TagLib.File.Create(path);
+            if (!string.IsNullOrWhiteSpace(file.Tag.Title))
+                track.Title = file.Tag.Title.Trim();
+
+            track.Artist = file.Tag.FirstPerformer ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(track.Artist))
+                track.Artist = file.Tag.AlbumArtists.FirstOrDefault() ?? string.Empty;
+
+            if (file.Tag.Pictures.Length > 0)
+                track.CoverData = file.Tag.Pictures[0].Data.Data;
+
+            track.DisplayName = string.IsNullOrWhiteSpace(track.Artist)
+                ? track.Title
+                : $"{track.Title} — {track.Artist}";
+        }
+        catch
+        {
+            // If tags are missing or unreadable, use the filename as the title.
+        }
+
+        return track;
+    }
+
+    private void ShowArtwork(byte[]? coverData)
+    {
+        AlbumArtwork.Source = null;
+        AlbumArtwork.Visibility = Visibility.Collapsed;
+        AlbumArtworkPlaceholder.Visibility = Visibility.Visible;
+
+        if (coverData is not { Length: > 0 })
+            return;
+
+        try
+        {
+            using var stream = new MemoryStream(coverData);
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+
+            AlbumArtwork.Source = image;
+            AlbumArtworkPlaceholder.Visibility = Visibility.Collapsed;
+            AlbumArtwork.Visibility = Visibility.Visible;
+        }
+        catch
+        {
+            // Keep the music-note placeholder if the embedded image is invalid.
+        }
+    }
+
     private void AddMusic_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -342,17 +409,19 @@ public partial class MainWindow : Window
         RefreshPlaylist();
         NowPlayingTitle.Text = "Ничего не воспроизводится";
         NowPlayingSubtitle.Text = "Добавь аудиофайлы в плейлист";
+        AlbumArtwork.Source = null;
+        AlbumArtwork.Visibility = Visibility.Collapsed;
+        AlbumArtworkPlaceholder.Visibility = Visibility.Visible;
         PlayPauseButton.Content = "▶";
     }
 
     private void RefreshPlaylist()
     {
         if (MusicPlaylist is null) return;
-        MusicPlaylist.ItemsSource = _musicFiles.Select(path => new MusicTrack
-        {
-            Path = path,
-            DisplayName = System.IO.Path.GetFileNameWithoutExtension(path)
-        }).ToList();
+        _musicTracks.Clear();
+        _musicTracks.AddRange(_musicFiles.Select(ReadTrackMetadata));
+        MusicPlaylist.ItemsSource = null;
+        MusicPlaylist.ItemsSource = _musicTracks;
         if (_currentTrackIndex >= _musicFiles.Count) _currentTrackIndex = -1;
     }
 
@@ -379,8 +448,10 @@ public partial class MainWindow : Window
         PlaybackProgress.Value = 0;
         PlaybackPositionText.Text = "00:00";
         PlaybackDurationText.Text = "00:00";
-        NowPlayingTitle.Text = System.IO.Path.GetFileNameWithoutExtension(_musicFiles[index]);
-        NowPlayingSubtitle.Text = "Локальный файл";
+        var track = index < _musicTracks.Count ? _musicTracks[index] : ReadTrackMetadata(_musicFiles[index]);
+        NowPlayingTitle.Text = track.Title;
+        NowPlayingSubtitle.Text = string.IsNullOrWhiteSpace(track.Artist) ? "Локальный файл" : track.Artist;
+        ShowArtwork(track.CoverData);
         if (play)
         {
             AudioPlayer.Play();
@@ -471,7 +542,10 @@ public partial class MainWindow : Window
     private sealed class MusicTrack
     {
         public string Path { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Artist { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
+        public byte[]? CoverData { get; set; }
     }
 
     private void OpenSettings()
