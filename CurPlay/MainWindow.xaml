@@ -54,4 +54,4 @@
     <TextBlock x:Name="BrowserStatusText" Text="Встроенный браузер CurPlay" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
   </Border>
   <wv2:WebView2 x:Name="EmbeddedBrowser" Grid.Row="2" DefaultBackgroundColor="#0D1520"/>
-</Grid></Grid></Window>
+</Grid></Grid></Grid></Window>
