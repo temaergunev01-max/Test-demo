@@ -37,7 +37,7 @@
 </StackPanel></ScrollViewer>
 <Grid x:Name="BrowserPage" Visibility="Collapsed" Background="{StaticResource BackgroundBrush}">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border Grid.Row="0" Background="{StaticResource SidebarBrush}" Padding="12">
+  <Border x:Name="BrowserToolbar" Grid.Row="0" Background="{StaticResource SidebarBrush}" Padding="12">
     <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
@@ -49,6 +49,22 @@
                Background="#142333" Foreground="White" BorderBrush="#38516A" BorderThickness="1"
                FontSize="13" KeyDown="AddressBar_KeyDown"/>
       <Button Grid.Column="4" Content="Перейти" Click="BrowserGo_Click" Margin="8,0,0,0" MinWidth="90"/>
+    </Grid>
+  </Border>
+  <Border x:Name="VkMusicHeader" Grid.Row="0" Visibility="Collapsed" Background="#101B2A" Padding="16,10">
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Border Width="42" Height="42" CornerRadius="12" Background="#1687F8" VerticalAlignment="Center">
+        <TextBlock Text="♫" FontSize="25" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+        <TextBlock Text="VK МУЗЫКА" Foreground="White" FontSize="15" FontWeight="Bold"/>
+        <TextBlock Text="Официальный музыкальный сервис VK внутри CurPlay" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button Content="Обновить" Click="VkMusicReload_Click" Padding="14,8" Margin="0,0,8,0" Background="#243A52"/>
+        <Button Content="← CurPlay" Click="VkMusicHome_Click" Padding="14,8"/>
+      </StackPanel>
     </Grid>
   </Border>
   <Border Grid.Row="1" Background="#142333" Padding="10,5">

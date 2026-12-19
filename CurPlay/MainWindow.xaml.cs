@@ -81,6 +81,12 @@ public partial class MainWindow : Window
 
         HomePage.Visibility = Visibility.Collapsed;
         BrowserPage.Visibility = Visibility.Visible;
+
+        var isVkMusicApp = page == "VK Музыка";
+        VkMusicHeader.Visibility = isVkMusicApp ? Visibility.Visible : Visibility.Collapsed;
+        BrowserToolbar.Visibility = isVkMusicApp ? Visibility.Collapsed : Visibility.Visible;
+        BrowserStatusText.Visibility = isVkMusicApp ? Visibility.Collapsed : Visibility.Visible;
+
         _ = NavigateToPageAsync(page);
     }
 
@@ -203,6 +209,14 @@ public partial class MainWindow : Window
     }
 
     private void BrowserReload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_browserInitialized)
+            EmbeddedBrowser.CoreWebView2.Reload();
+    }
+
+    private void VkMusicHome_Click(object sender, RoutedEventArgs e) => ShowPage("Главная");
+
+    private void VkMusicReload_Click(object sender, RoutedEventArgs e)
     {
         if (_browserInitialized)
             EmbeddedBrowser.CoreWebView2.Reload();
