@@ -363,7 +363,8 @@ public partial class MainWindow : Window
         public string Path { get; set; } = string.Empty;
         public string DisplayName { get; set; } = string.Empty;
     }
-\n    private void OpenSettings()
+
+    private void OpenSettings()
     {
         var settingsWindow = new SettingsWindow { Owner = this };
         if (settingsWindow.ShowDialog() == true)
