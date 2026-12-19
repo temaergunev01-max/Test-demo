@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Microsoft.Win32;
+using CurPlay.Models;
 using System.Windows.Threading;
 using CurPlay.Services;
 using Microsoft.Web.WebView2.Core;
@@ -14,10 +16,13 @@ public partial class MainWindow : Window
     private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool _browserInitialized;
+    private readonly List<string> _musicFiles = [];
+    private int _currentTrackIndex = -1;
 
     public MainWindow()
     {
         InitializeComponent();
+        LoadAppearanceAndMusic();
         _gameStatusTimer.Tick += (_, _) => RefreshGameStatus();
         Loaded += (_, _) => RefreshGameStatus();
         Closed += (_, _) => _gameStatusTimer.Stop();
@@ -192,7 +197,164 @@ public partial class MainWindow : Window
             EmbeddedBrowser.CoreWebView2.Reload();
     }
 
-    private void OpenSettings()
+
+    private void LoadAppearanceAndMusic()
+    {
+        var settings = _settingsService.Load();
+        ApplyTheme(settings.Theme);
+        if (settings.FullscreenMode)
+        {
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanResize;
+            WindowState = WindowState.Normal;
+        }
+        _musicFiles.Clear();
+        _musicFiles.AddRange(settings.MusicFiles.Where(File.Exists));
+        RefreshPlaylist();
+    }
+
+    private void ApplyTheme(string theme)
+    {
+        var palette = theme switch
+        {
+            "Carbon" => new[] { "#101317", "#171C22", "#222A33", "#52B8D5", "#9BAAB8" },
+            "Light" => new[] { "#E8EEF3", "#DCE5EC", "#FFFFFF", "#168A70", "#526779" },
+            _ => new[] { "#0D1520", "#131F2D", "#1B2B3C", "#55C7A5", "#8FA4B8" }
+        };
+        SetBrush("BackgroundBrush", palette[0]);
+        SetBrush("SidebarBrush", palette[1]);
+        SetBrush("PanelBrush", palette[2]);
+        SetBrush("AccentBrush", palette[3]);
+        SetBrush("MutedBrush", palette[4]);
+    }
+
+    private void SetBrush(string key, string color)
+    {
+        if (Application.Current.Resources[key] is System.Windows.Media.SolidColorBrush brush
+            && System.Windows.Media.ColorConverter.ConvertFromString(color) is System.Windows.Media.Color parsed)
+            brush.Color = parsed;
+    }
+
+    private void AddMusic_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Добавить музыку",
+            Filter = "Аудиофайлы|*.mp3;*.wav;*.wma;*.m4a;*.aac;*.flac|Все файлы|*.*",
+            Multiselect = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        foreach (var file in dialog.FileNames)
+            if (!_musicFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+                _musicFiles.Add(file);
+        SaveMusicFiles();
+        RefreshPlaylist();
+        if (_currentTrackIndex < 0 && _musicFiles.Count > 0)
+            SelectTrack(0, false);
+    }
+
+    private void ClearPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        AudioPlayer.Stop();
+        _musicFiles.Clear();
+        _currentTrackIndex = -1;
+        SaveMusicFiles();
+        RefreshPlaylist();
+        NowPlayingTitle.Text = "Ничего не воспроизводится";
+        NowPlayingSubtitle.Text = "Добавь аудиофайлы в плейлист";
+        PlayPauseButton.Content = "▶";
+    }
+
+    private void RefreshPlaylist()
+    {
+        if (MusicPlaylist is null) return;
+        MusicPlaylist.ItemsSource = _musicFiles.Select(path => new MusicTrack
+        {
+            Path = path,
+            DisplayName = System.IO.Path.GetFileNameWithoutExtension(path)
+        }).ToList();
+        if (_currentTrackIndex >= _musicFiles.Count) _currentTrackIndex = -1;
+    }
+
+    private void SaveMusicFiles()
+    {
+        var settings = _settingsService.Load();
+        settings.MusicFiles = [.. _musicFiles];
+        _settingsService.Save(settings);
+    }
+
+    private void MusicPlaylist_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (MusicPlaylist.SelectedIndex >= 0)
+            SelectTrack(MusicPlaylist.SelectedIndex, true);
+    }
+
+    private void SelectTrack(int index, bool play)
+    {
+        if (index < 0 || index >= _musicFiles.Count) return;
+        _currentTrackIndex = index;
+        MusicPlaylist.SelectedIndex = index;
+        AudioPlayer.Stop();
+        AudioPlayer.Source = new Uri(_musicFiles[index]);
+        NowPlayingTitle.Text = System.IO.Path.GetFileNameWithoutExtension(_musicFiles[index]);
+        NowPlayingSubtitle.Text = "Локальный файл";
+        if (play)
+        {
+            AudioPlayer.Play();
+            PlayPauseButton.Content = "Ⅱ";
+        }
+        else PlayPauseButton.Content = "▶";
+    }
+
+    private void PlayPause_Click(object sender, RoutedEventArgs e)
+    {
+        if (_musicFiles.Count == 0) { AddMusic_Click(sender, e); return; }
+        if (_currentTrackIndex < 0) { SelectTrack(0, true); return; }
+        if (AudioPlayer.Source is null) { SelectTrack(_currentTrackIndex, true); return; }
+        if (PlayPauseButton.Content?.ToString() == "Ⅱ")
+        {
+            AudioPlayer.Pause();
+            PlayPauseButton.Content = "▶";
+        }
+        else
+        {
+            AudioPlayer.Play();
+            PlayPauseButton.Content = "Ⅱ";
+        }
+    }
+
+    private void PreviousTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_musicFiles.Count > 0)
+            SelectTrack((_currentTrackIndex - 1 + _musicFiles.Count) % _musicFiles.Count, true);
+    }
+
+    private void NextTrack_Click(object sender, RoutedEventArgs e)
+    {
+        if (_musicFiles.Count > 0)
+            SelectTrack((_currentTrackIndex + 1) % _musicFiles.Count, true);
+    }
+
+    private void AudioPlayer_MediaEnded(object sender, RoutedEventArgs e) => NextTrack_Click(sender, e);
+
+    private void AudioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        NowPlayingSubtitle.Text = "Не удалось открыть этот аудиофайл.";
+        PlayPauseButton.Content = "▶";
+    }
+
+    private sealed class MusicTrack
+    {
+        public string Path { get; set; } = string.Empty;
+        public string DisplayName { get; set; } = string.Empty;
+    }
+\n    private void OpenSettings()
     {
         var settingsWindow = new SettingsWindow { Owner = this };
         if (settingsWindow.ShowDialog() == true)

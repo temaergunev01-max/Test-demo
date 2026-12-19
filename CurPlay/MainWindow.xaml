@@ -25,13 +25,13 @@
 <TextBlock Text="ПРИЛОЖЕНИЯ" Foreground="{StaticResource MutedBrush}" FontSize="11" FontWeight="Bold" Margin="2,4,0,12"/>
 <UniformGrid Columns="3" Rows="2" Margin="0,0,0,18">
 <Button Click="AppTile_Click" Tag="Карты" Background="{StaticResource PanelBrush}" Margin="0,0,10,10" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="⌖" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Карты" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Маршрут и навигация" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
-<Button Click="AppTile_Click" Tag="Музыка" Background="{StaticResource PanelBrush}" Margin="0,0,10,10" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="♫" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Музыка" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Яндекс Музыка и VK Музыка" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
+<Button Click="AppTile_Click" Tag="Музыка" Background="{StaticResource PanelBrush}" Margin="0,0,10,10" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="♫" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Музыка" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Локальная музыка без подписки" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
 <Button Click="AppTile_Click" Tag="Радио" Background="{StaticResource PanelBrush}" Margin="0,0,0,10" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="◉" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Онлайн-радио" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Любимые станции" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
 <Button Click="AppTile_Click" Tag="VK Видео" Background="{StaticResource PanelBrush}" Margin="0,0,10,0" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="▶" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="VK Видео" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Видео и трансляции" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
 <Button Click="AppTile_Click" Tag="Браузер" Background="{StaticResource PanelBrush}" Margin="0,0,10,0" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="▣" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Браузер" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Интернет в дороге" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
 <Button Click="AppTile_Click" Tag="Погода" Background="{StaticResource PanelBrush}" Margin="0" Padding="16"><StackPanel HorizontalAlignment="Left"><TextBlock Text="☼" FontSize="27" Foreground="{StaticResource AccentBrush}"/><TextBlock Text="Погода" FontSize="16" FontWeight="SemiBold" Margin="0,8,0,2"/><TextBlock Text="Условия на маршруте" FontSize="11" Foreground="{StaticResource MutedBrush}"/></StackPanel></Button>
 </UniformGrid>
-<Border Background="{StaticResource PanelBrush}" CornerRadius="16" Padding="18"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="СЕЙЧАС ИГРАЕТ" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock Text="Музыка ещё не подключена" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,3"/><TextBlock Text="Здесь появятся обложка, название трека и управление воспроизведением." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="|◀" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶|" Width="42" IsEnabled="False"/></StackPanel></Grid></Border>
+<Border Background="{StaticResource PanelBrush}" CornerRadius="16" Padding="18"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="СЕЙЧАС ИГРАЕТ" Foreground="{StaticResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock Text="Локальный плеер без подписки" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,3"/><TextBlock Text="Выбирай свои MP3 и другие аудиофайлы. Онлайн-радио остаётся доступным отдельно." Foreground="{StaticResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="|◀" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶|" Width="42" IsEnabled="False"/></StackPanel></Grid></Border>
 <TextBlock Text="Это стартовый интерфейс. Подключение игровых данных ETS2, веб-сервисов и управления плеером будет добавляться отдельными этапами." Foreground="{StaticResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="2,16,2,0"/>
 </StackPanel></ScrollViewer>
 <Grid x:Name="BrowserPage" Visibility="Collapsed" Background="{StaticResource BackgroundBrush}">
@@ -54,4 +54,43 @@
     <TextBlock x:Name="BrowserStatusText" Text="Встроенный браузер CurPlay" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
   </Border>
   <wv2:WebView2 x:Name="EmbeddedBrowser" Grid.Row="2" DefaultBackgroundColor="#0D1520"/>
+</Grid><Grid x:Name="PlayerPage" Visibility="Collapsed" Background="{StaticResource BackgroundBrush}">
+  <Grid Margin="30">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <StackPanel Grid.Row="0" Margin="0,0,0,20">
+      <TextBlock Text="Музыкальный плеер" FontSize="27" FontWeight="SemiBold" Foreground="White"/>
+      <TextBlock Text="Своя музыка с диска — без подписки и платного аккаунта" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+    </StackPanel>
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.8*"/></Grid.ColumnDefinitions>
+      <Border Background="{StaticResource PanelBrush}" CornerRadius="18" Margin="0,0,14,0" Padding="20">
+        <StackPanel VerticalAlignment="Center">
+          <Border Width="150" Height="150" Background="#263D50" CornerRadius="18" HorizontalAlignment="Center">
+            <TextBlock Text="♫" FontSize="76" Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock x:Name="NowPlayingTitle" Text="Ничего не воспроизводится" Foreground="White" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,5"/>
+          <TextBlock x:Name="NowPlayingSubtitle" Text="Добавь аудиофайлы в плейлист" Foreground="{StaticResource MutedBrush}" FontSize="12" TextAlignment="Center"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,20,0,0">
+            <Button Content="|◀" Click="PreviousTrack_Click" Width="48" Margin="0,0,8,0"/>
+            <Button x:Name="PlayPauseButton" Content="▶" Click="PlayPause_Click" Width="58" Margin="0,0,8,0" Background="{StaticResource AccentBrush}" Foreground="#092019"/>
+            <Button Content="▶|" Click="NextTrack_Click" Width="48"/>
+          </StackPanel>
+          <Button Content="Добавить музыку" Click="AddMusic_Click" Margin="0,18,0,0"/>
+        </StackPanel>
+      </Border>
+      <Border Grid.Column="1" Background="{StaticResource PanelBrush}" CornerRadius="18" Padding="18">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="ПЛЕЙЛИСТ" Foreground="{StaticResource MutedBrush}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+            <Button Content="Очистить" Click="ClearPlaylist_Click" Margin="Auto,0,0,0" Padding="10,6" FontSize="11"/>
+          </StackPanel>
+          <ListBox x:Name="MusicPlaylist" Background="Transparent" BorderThickness="0" Foreground="White"
+                   SelectionChanged="MusicPlaylist_SelectionChanged" DisplayMemberPath="DisplayName"/>
+        </DockPanel>
+      </Border>
+    </Grid>
+    <TextBlock Grid.Row="2" Text="Поддержка форматов зависит от кодеков Windows. Файлы остаются на твоём компьютере." Foreground="{StaticResource MutedBrush}" FontSize="10" Margin="2,14,2,0"/>
+  </Grid>
+  <MediaElement x:Name="AudioPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Visibility="Collapsed"
+                MediaEnded="AudioPlayer_MediaEnded" MediaFailed="AudioPlayer_MediaFailed"/>
 </Grid></Grid></Grid></Window>

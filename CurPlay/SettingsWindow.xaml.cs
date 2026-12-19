@@ -12,24 +12,20 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
-        GamePathTextBox.Text = _settingsService.Load().Ets2InstallPath;
+        var settings = _settingsService.Load();
+        GamePathTextBox.Text = settings.Ets2InstallPath;
+        FullscreenCheckBox.IsChecked = settings.FullscreenMode;
+        foreach (ComboBoxItem item in ThemeComboBox.Items)
+            if (string.Equals(item.Tag?.ToString(), settings.Theme, StringComparison.OrdinalIgnoreCase))
+                ThemeComboBox.SelectedItem = item;
         ValidateCurrentPath();
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Выбери папку Euro Truck Simulator 2",
-            Multiselect = false
-        };
-
-        if (!string.IsNullOrWhiteSpace(GamePathTextBox.Text)
-            && System.IO.Directory.Exists(GamePathTextBox.Text))
-        {
+        var dialog = new OpenFolderDialog { Title = "Выбери папку Euro Truck Simulator 2", Multiselect = false };
+        if (System.IO.Directory.Exists(GamePathTextBox.Text))
             dialog.InitialDirectory = GamePathTextBox.Text;
-        }
-
         if (dialog.ShowDialog(this) == true)
         {
             GamePathTextBox.Text = dialog.FolderName;
@@ -40,20 +36,24 @@ public partial class SettingsWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var path = GamePathTextBox.Text.Trim();
-        if (!SettingsService.IsValidEts2Directory(path, out var message))
+        if (!string.IsNullOrWhiteSpace(path) && !SettingsService.IsValidEts2Directory(path, out var error))
         {
-            StatusText.Text = message;
+            StatusText.Text = error;
             StatusText.Foreground = System.Windows.Media.Brushes.Orange;
             return;
         }
 
         try
         {
-            _settingsService.Save(new AppSettings { Ets2InstallPath = path });
-            StatusText.Text = "Путь сохранён. " + message;
-            StatusText.Foreground = System.Windows.Media.Brushes.LightGreen;
-            MessageBox.Show("Путь к ETS2 сохранён.", "CurPlay",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            var old = _settingsService.Load();
+            var theme = (ThemeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "WestPlayDark";
+            _settingsService.Save(new AppSettings
+            {
+                Ets2InstallPath = path,
+                Theme = theme,
+                FullscreenMode = FullscreenCheckBox.IsChecked == true,
+                MusicFiles = old.MusicFiles
+            });
             DialogResult = true;
             Close();
         }
@@ -70,14 +70,12 @@ public partial class SettingsWindow : Window
     {
         if (string.IsNullOrWhiteSpace(GamePathTextBox.Text))
         {
-            StatusText.Text = "Путь ещё не настроен.";
+            StatusText.Text = "Путь к ETS2 пока не настроен.";
+            StatusText.Foreground = System.Windows.Media.Brushes.Gray;
             return;
         }
-
         var valid = SettingsService.IsValidEts2Directory(GamePathTextBox.Text, out var message);
         StatusText.Text = message;
-        StatusText.Foreground = valid
-            ? System.Windows.Media.Brushes.LightGreen
-            : System.Windows.Media.Brushes.Orange;
+        StatusText.Foreground = valid ? System.Windows.Media.Brushes.LightGreen : System.Windows.Media.Brushes.Orange;
     }
 }

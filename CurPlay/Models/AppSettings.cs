@@ -3,4 +3,7 @@ namespace CurPlay.Models;
 public sealed class AppSettings
 {
     public string Ets2InstallPath { get; set; } = string.Empty;
+    public string Theme { get; set; } = "WestPlayDark";
+    public bool FullscreenMode { get; set; }
+    public List<string> MusicFiles { get; set; } = [];
 }
