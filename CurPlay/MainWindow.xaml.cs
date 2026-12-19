@@ -15,6 +15,13 @@ public partial class MainWindow : Window
     }
     private void ShowPage(string page)
     {
+        if (page == "Настройки")
+        {
+            var settingsWindow = new SettingsWindow { Owner = this };
+            settingsWindow.ShowDialog();
+            return;
+        }
+
         PageTitle.Text = page;
         PageSubtitle.Text = page switch
         {
