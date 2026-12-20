@@ -10,7 +10,9 @@ public partial class TruckScreenWindow : Window
 {
     private readonly Ets2TelemetryService _telemetry = new();
     private readonly SettingsService _settingsService = new();
+    private readonly TruckScreenFramePublisher _framePublisher = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _frameTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private string _currentSkin = string.Empty;
 
     public TruckScreenWindow()
@@ -18,8 +20,19 @@ public partial class TruckScreenWindow : Window
         InitializeComponent();
         RefreshSkin();
         _timer.Tick += (_, _) => RefreshTelemetry();
-        Loaded += (_, _) => RefreshTelemetry();
-        Closed += (_, _) => { _timer.Stop(); _telemetry.Dispose(); };
+        _frameTimer.Tick += (_, _) => _framePublisher.Publish(ScreenRoot);
+        Loaded += (_, _) =>
+        {
+            RefreshTelemetry();
+            _frameTimer.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _frameTimer.Stop();
+            _framePublisher.Dispose();
+            _telemetry.Dispose();
+        };
         _timer.Start();
     }
 
@@ -102,5 +115,19 @@ public partial class TruckScreenWindow : Window
         SpeedLimitText.Text = Math.Max(0, data.SpeedLimitKmh).ToString("0") + " км/ч";
     }
 
+    public void UpdateNowPlaying(string title, string subtitle, bool isPlaying)
+    {
+        TrackTitleText.Text = string.IsNullOrWhiteSpace(title) ? "Ничего не воспроизводится" : title;
+        TrackSubtitleText.Text = subtitle;
+        PlayPauseScreenButton.Content = isPlaying ? "Ⅱ" : "▶";
+    }
+
+    public event EventHandler? PreviousTrackRequested;
+    public event EventHandler? PlayPauseRequested;
+    public event EventHandler? NextTrackRequested;
+
+    private void PreviousTrack_Click(object sender, RoutedEventArgs e) => PreviousTrackRequested?.Invoke(this, EventArgs.Empty);
+    private void PlayPause_Click(object sender, RoutedEventArgs e) => PlayPauseRequested?.Invoke(this, EventArgs.Empty);
+    private void NextTrack_Click(object sender, RoutedEventArgs e) => NextTrackRequested?.Invoke(this, EventArgs.Empty);
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
