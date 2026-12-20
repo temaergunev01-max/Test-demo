@@ -84,6 +84,12 @@ public partial class SettingsWindow : Window
         };
     }
 
+    private void PreviewTruckScreen_Click(object sender, RoutedEventArgs e)
+    {
+        var screen = new TruckScreenWindow { Owner = this };
+        screen.Show();
+    }
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void ValidateCurrentPath()
