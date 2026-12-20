@@ -48,7 +48,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         try
         {
-            Core.Initialize();
+            Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
             _radioLibVlc = new LibVLC("--network-caching=2500", "--live-caching=2500", "--http-reconnect");
             _radioMediaPlayer = new MediaPlayer(_radioLibVlc);
             _radioMediaPlayer.Playing += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "В эфире · поток воспроизводится.");
