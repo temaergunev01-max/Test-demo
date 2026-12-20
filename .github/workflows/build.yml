@@ -110,10 +110,12 @@ jobs:
         run: |
           $packageRoot = Join-Path $env:USERPROFILE ".nuget/packages/videolan.libvlc.windows/3.0.24"
           if (-not (Test-Path -LiteralPath $packageRoot)) { throw "VideoLAN.LibVLC.Windows NuGet package was not restored: $packageRoot" }
-          $nativeDll = Get-ChildItem -Path $packageRoot -Filter "libvlc.dll" -Recurse |
-            Where-Object { $_.FullName -match "[\\/]win7-x64[\\/]native[\\/]libvlc\.dll$" } |
+          $allNativeDlls = @(Get-ChildItem -Path $packageRoot -Filter "libvlc.dll" -Recurse)
+          $allNativeDlls | Select-Object -ExpandProperty FullName
+          $nativeDll = $allNativeDlls |
+            Where-Object { $_.FullName -match "(win-x64|x64)" } |
             Select-Object -First 1
-          if (-not $nativeDll) { throw "Could not locate x64 libvlc.dll in the VideoLAN NuGet package." }
+          if (-not $nativeDll) { throw "Could not locate x64 libvlc.dll in the VideoLAN NuGet package. Found: $($allNativeDlls.FullName -join '; ')" }
           $nativeDir = $nativeDll.Directory.FullName
           $runtimeDir = "artifacts/CurPlay-win-x64/libvlc/win-x64"
           New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
