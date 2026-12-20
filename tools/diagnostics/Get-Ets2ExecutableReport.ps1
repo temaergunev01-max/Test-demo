@@ -1,0 +1,177 @@
+[CmdletBinding()]
+param(
+    [string]$ExePath = 'C:\Program Files (x86)\by Decepticon\Euro Truck Simulator 2\bin\win_x64\eurotrucks2.exe',
+    [string]$OutputPath = (Join-Path ([Environment]::GetFolderPath('Desktop')) 'CurPlay_ETS2_143_diagnostic.txt')
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
+    throw "Не найден файл: $ExePath"
+}
+
+$bytes = [System.IO.File]::ReadAllBytes($ExePath)
+$stream = [System.IO.MemoryStream]::new($bytes, $false)
+$reader = [System.IO.BinaryReader]::new($stream)
+
+function Read-UInt16At([long]$Offset) {
+    $stream.Position = $Offset
+    return $reader.ReadUInt16()
+}
+function Read-UInt32At([long]$Offset) {
+    $stream.Position = $Offset
+    return $reader.ReadUInt32()
+}
+function Read-UInt64At([long]$Offset) {
+    $stream.Position = $Offset
+    return $reader.ReadUInt64()
+}
+function Read-AsciiZ([long]$Offset) {
+    $stream.Position = $Offset
+    $list = [System.Collections.Generic.List[byte]]::new()
+    while ($stream.Position -lt $stream.Length) {
+        $b = $reader.ReadByte()
+        if ($b -eq 0) { break }
+        $list.Add($b)
+        if ($list.Count -ge 512) { break }
+    }
+    return [System.Text.Encoding]::ASCII.GetString($list.ToArray())
+}
+
+try {
+    if ((Read-UInt16At 0) -ne 0x5A4D) { throw 'Файл не имеет корректной сигнатуры MZ.' }
+    $pe = [long](Read-UInt32At 0x3C)
+    if ((Read-UInt32At $pe) -ne 0x00004550) { throw 'Не найдена сигнатура PE.' }
+
+    $machine = Read-UInt16At ($pe + 4)
+    $sectionCount = Read-UInt16At ($pe + 6)
+    $optionalSize = Read-UInt16At ($pe + 20)
+    $optional = $pe + 24
+    $magic = Read-UInt16At $optional
+    if ($magic -eq 0x20B) {
+        $kind = 'PE32+ (64-bit)'
+        $directoryBase = $optional + 112
+        $thunkSize = 8
+    } elseif ($magic -eq 0x10B) {
+        $kind = 'PE32 (32-bit)'
+        $directoryBase = $optional + 96
+        $thunkSize = 4
+    } else {
+        throw ('Неизвестный формат Optional Header: 0x{0:X}' -f $magic)
+    }
+
+    $sectionTable = $optional + $optionalSize
+    $sections = @()
+    for ($i = 0; $i -lt $sectionCount; $i++) {
+        $o = $sectionTable + ($i * 40)
+        $nameBytes = $bytes[$o..($o + 7)]
+        $name = [System.Text.Encoding]::ASCII.GetString($nameBytes).Trim([char]0)
+        $virtualSize = Read-UInt32At ($o + 8)
+        $virtualAddress = Read-UInt32At ($o + 12)
+        $rawSize = Read-UInt32At ($o + 16)
+        $rawPointer = Read-UInt32At ($o + 20)
+        $characteristics = Read-UInt32At ($o + 36)
+        $sections += [pscustomobject]@{
+            Name=$name; RVA=('0x{0:X8}' -f $virtualAddress)
+            VirtualSize=$virtualSize; RawSize=$rawSize
+            RawOffset=('0x{0:X8}' -f $rawPointer)
+            Characteristics=('0x{0:X8}' -f $characteristics)
+            RawPointer=[long]$rawPointer; RawLength=[long]$rawSize
+            VirtualAddress=[long]$virtualAddress; VirtualLength=[long]$virtualSize
+        }
+    }
+
+    function Convert-RvaToOffset([long]$Rva) {
+        foreach ($s in $sections) {
+            $span = [Math]::Max($s.RawLength, $s.VirtualLength)
+            if ($Rva -ge $s.VirtualAddress -and $Rva -lt ($s.VirtualAddress + $span)) {
+                $delta = $Rva - $s.VirtualAddress
+                if ($delta -ge $s.RawLength) { return [long]-1 }
+                return [long]($s.RawPointer + $delta)
+            }
+        }
+        if ($Rva -lt $sectionTable) { return $Rva }
+        return [long]-1
+    }
+
+    $imports = [System.Collections.Generic.List[string]]::new()
+    $importRva = Read-UInt32At ($directoryBase + 8)
+    if ($importRva -ne 0) {
+        $desc = Convert-RvaToOffset $importRva
+        if ($desc -ge 0) {
+            for ($d = 0; $d -lt 4096; $d++) {
+                $p = $desc + ($d * 20)
+                if (($p + 20) -gt $bytes.Length) { break }
+                $oft = Read-UInt32At $p
+                $nameRva = Read-UInt32At ($p + 12)
+                $firstThunk = Read-UInt32At ($p + 16)
+                if (($oft -bor $nameRva -bor $firstThunk) -eq 0) { break }
+                $nameOffset = Convert-RvaToOffset $nameRva
+                if ($nameOffset -lt 0) { continue }
+                $dll = Read-AsciiZ $nameOffset
+                $imports.Add("[$dll]")
+                $thunkRva = if ($oft -ne 0) { $oft } else { $firstThunk }
+                $thunkOffset = Convert-RvaToOffset $thunkRva
+                if ($thunkOffset -lt 0) { continue }
+                for ($t = 0; $t -lt 20000; $t++) {
+                    $to = $thunkOffset + ($t * $thunkSize)
+                    if (($to + $thunkSize) -gt $bytes.Length) { break }
+                    $value = if ($thunkSize -eq 8) { Read-UInt64At $to } else { [uint64](Read-UInt32At $to) }
+                    if ($value -eq 0) { break }
+                    $ordinalFlag = if ($thunkSize -eq 8) { [uint64]0x8000000000000000 } else { [uint64]0x80000000 }
+                    if (($value -band $ordinalFlag) -ne 0) {
+                        $imports.Add(('  ordinal #{0}' -f ($value -band 0xFFFF)))
+                    } else {
+                        $hintNameOffset = Convert-RvaToOffset ([long]$value)
+                        if ($hintNameOffset -ge 0) {
+                            $func = Read-AsciiZ ($hintNameOffset + 2)
+                            if ($func) { $imports.Add("  $func") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    $fi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ExePath)
+    $fileHash = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash
+    $selected = $imports | Where-Object {
+        $_ -match '^\[(d3d11|dxgi|user32|gdi32|kernel32|d3dcompiler|winmm)\.dll\]$' -or
+        $_ -match 'Present|ResizeBuffers|CreateTexture2D|Map$|Unmap$|PrintWindow|GetDIBits|FindWindow|GetWindowThreadProcessId|CreateWindowEx|GetProcAddress|LoadLibrary'
+    }
+
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $lines.Add('CurPlay / ETS2 1.43 executable diagnostic')
+    $lines.Add(('Generated: {0:yyyy-MM-dd HH:mm:ss zzz}' -f (Get-Date)))
+    $lines.Add("File: $ExePath")
+    $lines.Add("FileVersion: $($fi.FileVersion)")
+    $lines.Add("ProductVersion: $($fi.ProductVersion)")
+    $lines.Add("Format: $kind")
+    $lines.Add(('Machine: 0x{0:X4}' -f $machine))
+    $lines.Add("FileSize: $($bytes.Length)")
+    $lines.Add("SHA256: $fileHash")
+    $lines.Add('')
+    $lines.Add('SECTIONS:')
+    foreach ($s in $sections) {
+        $lines.Add(('{0} RVA={1} VirtualSize={2} RawSize={3} RawOffset={4} Flags={5}' -f $s.Name,$s.RVA,$s.VirtualSize,$s.RawSize,$s.RawOffset,$s.Characteristics))
+        if ($s.Name -eq '.text' -and $s.RawLength -gt 0 -and ($s.RawPointer + $s.RawLength) -le $bytes.Length) {
+            $segment = [byte[]]::new([int]$s.RawLength)
+            [Array]::Copy($bytes, [int]$s.RawPointer, $segment, 0, [int]$s.RawLength)
+            $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($segment))
+            $lines.Add("TEXT_SHA256: $sha")
+        }
+    }
+    $lines.Add('')
+    $lines.Add('GRAPHICS-RELATED IMPORTS:')
+    foreach ($item in $selected) { $lines.Add($item) }
+    $lines.Add('')
+    $lines.Add('END OF REPORT')
+
+    $lines | Set-Content -LiteralPath $OutputPath -Encoding UTF8
+    Write-Host "Готово. Отчёт сохранён: $OutputPath" -ForegroundColor Green
+    Write-Host 'Открой файл и пришли его содержимое сюда.'
+}
+finally {
+    $reader.Dispose()
+    $stream.Dispose()
+}
