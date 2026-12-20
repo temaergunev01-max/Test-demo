@@ -72,7 +72,8 @@
      <StackPanel DockPanel.Dock="Top">
       <TextBlock Text="КАТАЛОГ СТАНЦИЙ" Foreground="{DynamicResource MutedBrush}" FontSize="10" FontWeight="Bold" Margin="2,0,0,12"/>
       <TextBox x:Name="RadioSearchBox" Height="42" TextChanged="RadioSearchBox_TextChanged" ToolTip="Поиск радиостанции" Margin="0,0,0,10"/>
-      <Button x:Name="RadioFavoritesButton" Content="☆  Только избранное" Click="RadioFavorites_Click" HorizontalContentAlignment="Left" Background="#1B3041" Margin="0,0,0,12"/>
+      <Button x:Name="RadioFavoritesButton" Content="☆  Только избранное" Click="RadioFavorites_Click" HorizontalContentAlignment="Left" Background="#1B3041" Margin="0,0,0,8"/>
+      <Button Content="↻  Обновить каталог" Click="RadioCatalogRefresh_Click" HorizontalContentAlignment="Left" Background="#1B3041" Margin="0,0,0,12"/>
      </StackPanel>
      <ListBox x:Name="RadioStationsList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextBrush}" SelectionChanged="RadioStationsList_SelectionChanged">
       <ListBox.ItemTemplate><DataTemplate><Grid Margin="0,2"><Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><Border Width="36" Height="36" CornerRadius="10" Background="#20384A"><TextBlock Text="♫" Foreground="{DynamicResource AccentBrush}" FontSize="19" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,4,0"><TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><TextBlock Text="{Binding Genre}" FontSize="10" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/></StackPanel><TextBlock Grid.Column="2" Text="{Binding FavoriteMark}" Foreground="{DynamicResource AccentBrush}" FontSize="16" VerticalAlignment="Center" Margin="4,0,2,0"/></Grid></DataTemplate></ListBox.ItemTemplate>
