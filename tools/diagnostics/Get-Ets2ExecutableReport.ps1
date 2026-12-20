@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not (Test-Path -LiteralPath $ExePath -PathType Leaf)) {
-    throw "Не найден файл: $ExePath"
+    throw "Executable not found: $ExePath"
 }
 
 $bytes = [System.IO.File]::ReadAllBytes($ExePath)
@@ -39,9 +39,9 @@ function Read-AsciiZ([long]$Offset) {
 }
 
 try {
-    if ((Read-UInt16At 0) -ne 0x5A4D) { throw 'Файл не имеет корректной сигнатуры MZ.' }
+    if ((Read-UInt16At 0) -ne 0x5A4D) { throw 'Invalid MZ signature.' }
     $pe = [long](Read-UInt32At 0x3C)
-    if ((Read-UInt32At $pe) -ne 0x00004550) { throw 'Не найдена сигнатура PE.' }
+    if ((Read-UInt32At $pe) -ne 0x00004550) { throw 'PE signature not found.' }
 
     $machine = Read-UInt16At ($pe + 4)
     $sectionCount = Read-UInt16At ($pe + 6)
@@ -57,7 +57,7 @@ try {
         $directoryBase = $optional + 96
         $thunkSize = 4
     } else {
-        throw ('Неизвестный формат Optional Header: 0x{0:X}' -f $magic)
+        throw ('Unknown Optional Header format: 0x{0:X}' -f $magic)
     }
 
     $sectionTable = $optional + $optionalSize
@@ -173,8 +173,8 @@ try {
     $lines.Add('END OF REPORT')
 
     $lines | Set-Content -LiteralPath $OutputPath -Encoding UTF8
-    Write-Host "Готово. Отчёт сохранён: $OutputPath" -ForegroundColor Green
-    Write-Host 'Открой файл и пришли его содержимое сюда.'
+    Write-Host "Done. Report saved: $OutputPath" -ForegroundColor Green
+    Write-Host 'Open the report file and send its contents.'
 }
 finally {
     $reader.Dispose()
