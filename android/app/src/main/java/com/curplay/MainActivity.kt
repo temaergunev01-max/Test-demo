@@ -6,6 +6,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.Executors
 import android.content.ComponentName
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -33,6 +38,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -78,20 +85,75 @@ private val Accent = Color(0xFF58B8FF)
 private val Muted = Color(0xFF8FA2B5)
 private val White = Color(0xFFF3F7FB)
 
+private data class RadioStation(val name: String, val country: String, val streamUrl: String)
+
 class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var radioPlayer: ExoPlayer? = null
     private var radioStatus by mutableStateOf("Вставьте ссылку на интернет-поток")
     private var radioIsPlaying by mutableStateOf(false)
+    private var radioStations by mutableStateOf<List<RadioStation>>(emptyList())
+    private var radioLoading by mutableStateOf(false)
+    private var radioSearch by mutableStateOf("")
+    private var currentRadioStation by mutableStateOf("Радио не выбрано")
+    private val radioExecutor = Executors.newSingleThreadExecutor()
 
-    private fun playRadio(url: String) {
+    private fun searchRadioStations(query: String = radioSearch) {
+        radioSearch = query
+        radioLoading = true
+        radioExecutor.execute {
+            var connection: HttpURLConnection? = null
+            try {
+                val encoded = URLEncoder.encode(query.trim(), "UTF-8")
+                val url = if (query.isBlank()) {
+                    "https://de1.api.radio-browser.info/json/stations/search?limit=30&order=clickcount&reverse=true&hidebroken=true&language=Russian"
+                } else {
+                    "https://de1.api.radio-browser.info/json/stations/search?limit=30&order=clickcount&reverse=true&hidebroken=true&name=$encoded"
+                }
+                connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10000
+                    readTimeout = 10000
+                    setRequestProperty("User-Agent", "CurPlay/0.1 Android")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONArray(body)
+                val found = buildList {
+                    for (i in 0 until json.length()) {
+                        val item = json.optJSONObject(i) ?: continue
+                        val name = item.optString("name").trim()
+                        val stream = item.optString("url_resolved").trim().ifBlank { item.optString("url").trim() }
+                        if (name.isNotBlank() && stream.startsWith("http")) {
+                            add(RadioStation(name, item.optString("country", ""), stream))
+                        }
+                    }
+                }.distinctBy { it.streamUrl }
+                mainHandler.post {
+                    radioStations = found
+                    radioLoading = false
+                    if (found.isEmpty()) radioStatus = "Станции не найдены. Попробуйте другой запрос."
+                }
+            } catch (_: Exception) {
+                mainHandler.post {
+                    radioLoading = false
+                    radioStatus = "Не удалось загрузить каталог. Проверьте интернет и повторите поиск."
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }
+    }
+
+    private fun playRadio(url: String, stationName: String = "Моя станция") {
         val uri = Uri.parse(url.trim())
         if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
             radioStatus = "Укажите корректную ссылку http:// или https://"
             return
         }
         runCatching {
+            currentRadioStation = stationName
             val player = radioPlayer ?: ExoPlayer.Builder(this).build().also { created ->
                 created.setAudioAttributes(
                     MediaAudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
@@ -213,6 +275,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         radioPlayer?.release()
         radioPlayer = null
+        radioExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -220,7 +283,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(11, 17, 25)
         window.navigationBarColor = android.graphics.Color.rgb(11, 17, 25)
-        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess, radioStatus, radioIsPlaying, ::playRadio, ::stopRadio) }
+        searchRadioStations("")
+        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess, radioStatus, radioIsPlaying, radioStations, radioLoading, radioSearch, currentRadioStation, ::searchRadioStations, ::playRadio, ::stopRadio) }
     }
 
     private fun launchMaps() {
@@ -249,7 +313,9 @@ private fun CurPlayApp(
     onBrowser: () -> Unit,
     mediaTitle: String, mediaArtist: String, mediaPlaying: Boolean, hasMediaSession: Boolean,
     onPrevious: () -> Unit, onTogglePlayback: () -> Unit, onNext: () -> Unit, onConnectMedia: () -> Unit,
-    radioStatus: String, radioIsPlaying: Boolean, onPlayRadio: (String) -> Unit, onStopRadio: () -> Unit
+    radioStatus: String, radioIsPlaying: Boolean, radioStations: List<RadioStation>, radioLoading: Boolean,
+    radioSearch: String, currentRadioStation: String, onSearchRadio: (String) -> Unit,
+    onPlayRadio: (String, String) -> Unit, onStopRadio: () -> Unit
 ) {
     val items = listOf(
         NavItem("Главная", Icons.Default.Home),
@@ -325,7 +391,7 @@ private fun CurPlayApp(
 
                     Spacer(Modifier.height(14.dp))
                     if (selected == 3) {
-                        RadioPanel(radioStatus, radioIsPlaying, onPlayRadio, onStopRadio, Modifier.weight(1f).fillMaxWidth())
+                        RadioPanel(radioStatus, radioIsPlaying, radioStations, radioLoading, radioSearch, currentRadioStation, onSearchRadio, onPlayRadio, onStopRadio, Modifier.weight(1f).fillMaxWidth())
                     } else {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -434,33 +500,55 @@ private fun MusicCard(
 }
 
 @Composable
-private fun RadioPanel(status: String, isPlaying: Boolean, onPlay: (String) -> Unit, onStop: () -> Unit, modifier: Modifier) {
-    var streamUrl by remember { mutableStateOf("") }
-    Column(modifier.clip(RoundedCornerShape(22.dp)).background(Panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+private fun RadioPanel(
+    status: String, isPlaying: Boolean, stations: List<RadioStation>, loading: Boolean,
+    search: String, currentStation: String, onSearch: (String) -> Unit,
+    onPlay: (String, String) -> Unit, onStop: () -> Unit, modifier: Modifier
+) {
+    var directUrl by remember { mutableStateOf("") }
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Radio, null, tint = Accent, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.width(12.dp))
-            Column {
+            Icon(Icons.Default.Radio, null, tint = Accent, modifier = Modifier.size(30.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
                 Text("ИНТЕРНЕТ-РАДИО", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("Сетевой аудиопоток", color = Muted, fontSize = 12.sp)
-            }
-        }
-        Text("Вставьте прямую ссылку на интернет-поток радиостанции (MP3, AAC или HLS).", color = Muted, fontSize = 13.sp)
-        OutlinedTextField(value = streamUrl, onValueChange = { streamUrl = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text("Ссылка на радиопоток") }, placeholder = { Text("https://example.com/radio.mp3") }, singleLine = true)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { onPlay(streamUrl) }, enabled = streamUrl.isNotBlank()) {
-                Icon(Icons.Default.PlayArrow, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Слушать")
+                Text(currentStation, color = Muted, fontSize = 11.sp, maxLines = 1)
             }
             Button(onClick = onStop, enabled = isPlaying) {
                 Icon(Icons.Default.Pause, null)
-                Spacer(Modifier.width(6.dp))
-                Text("Остановить")
+                Spacer(Modifier.width(5.dp))
+                Text("Стоп")
             }
         }
-        Text(status, color = if (isPlaying) Color(0xFF45D39A) else Muted, fontSize = 13.sp)
-        Text("Пока доступно воспроизведение по прямой ссылке. Каталог станций и избранное добавим следующим этапом.", color = Muted, fontSize = 11.sp)
+        Text(status, color = if (isPlaying) Color(0xFF45D39A) else Muted, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = search, onValueChange = { onSearch(it) }, modifier = Modifier.weight(1f),
+                label = { Text("Поиск радиостанции") }, singleLine = true)
+            Button(onClick = { onSearch(search) }, enabled = !loading) { Text("Найти") }
+        }
+        if (loading) Text("Загружаем станции…", color = Accent, fontSize = 12.sp)
+        LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(stations) { station ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(PanelLight)
+                        .clickable { onPlay(station.streamUrl, station.name) }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Radio, null, tint = Accent, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(station.name, color = White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(station.country.ifBlank { "Интернет-станция" }, color = Muted, fontSize = 10.sp, maxLines = 1)
+                    }
+                    Icon(Icons.Default.PlayArrow, "Слушать ${'$'}{station.name}", tint = Accent)
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(value = directUrl, onValueChange = { directUrl = it }, modifier = Modifier.weight(1f),
+                label = { Text("Своя ссылка на поток") }, singleLine = true)
+            Button(onClick = { onPlay(directUrl, "Моя станция") }, enabled = directUrl.isNotBlank()) { Text("Открыть") }
+        }
+        Text("Каталог предоставляется Radio Browser. Доступность потоков зависит от самих радиостанций.", color = Muted, fontSize = 10.sp)
     }
 }
