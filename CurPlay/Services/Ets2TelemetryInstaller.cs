@@ -41,7 +41,7 @@ public sealed class Ets2TelemetryInstaller
             $source = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{sourcePathEncoded}}'))
             $result = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{resultPathEncoded}}'))
             try {
-                $pluginDir = Join-Path $game 'bin\{{architecture}}\plugins'
+                $pluginDir = Join-Path $game 'bin\{{gameBin}}\plugins'
                 $target = Join-Path $pluginDir 'scs-telemetry.dll'
                 if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Файл телеметрии CurPlay не найден.' }
                 New-Item -ItemType Directory -Path $pluginDir -Force | Out-Null
