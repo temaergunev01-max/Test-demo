@@ -32,8 +32,8 @@ public partial class MainWindow : Window
     private readonly List<RadioStation> _radioStations = new();
     private static readonly HttpClient RadioHttpClient = CreateRadioHttpClient();
     private bool _radioCatalogLoaded;
-    private readonly LibVLC _radioLibVlc;
-    private readonly MediaPlayer _radioMediaPlayer;
+    private readonly LibVLC? _radioLibVlc;
+    private readonly MediaPlayer? _radioMediaPlayer;
 
     private static HttpClient CreateRadioHttpClient()
     {
@@ -46,11 +46,21 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Core.Initialize();
-        _radioLibVlc = new LibVLC("--network-caching=2500", "--live-caching=2500", "--http-reconnect");
-        _radioMediaPlayer = new MediaPlayer(_radioLibVlc);
-        _radioMediaPlayer.Playing += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "В эфире · поток воспроизводится.");
-        _radioMediaPlayer.EncounteredError += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "Эта станция не отвечает или её поток недоступен. Выбери другую станцию.");
+        try
+        {
+            Core.Initialize();
+            _radioLibVlc = new LibVLC("--network-caching=2500", "--live-caching=2500", "--http-reconnect");
+            _radioMediaPlayer = new MediaPlayer(_radioLibVlc);
+            _radioMediaPlayer.Playing += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "В эфире · поток воспроизводится.");
+            _radioMediaPlayer.EncounteredError += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "Эта станция не отвечает или её поток недоступен. Выбери другую станцию.");
+        }
+        catch (Exception ex)
+        {
+            _radioLibVlc = null;
+            _radioMediaPlayer = null;
+            CrashLog.Write("LibVLC initialization", ex);
+            RadioStatusText.Text = "Аудиодвижок VLC не запустился. Подробности записаны в журнал.";
+        }
         LoadAppearanceAndMusic();
         InitializeRadioStations();
         _gameStatusTimer.Tick += (_, _) =>
@@ -68,9 +78,9 @@ public partial class MainWindow : Window
         {
             _gameStatusTimer.Stop();
             _playbackTimer.Stop();
-            _radioMediaPlayer.Stop();
-            _radioMediaPlayer.Dispose();
-            _radioLibVlc.Dispose();
+            _radioMediaPlayer?.Stop();
+            _radioMediaPlayer?.Dispose();
+            _radioLibVlc?.Dispose();
             _telemetryService.Dispose();
         };
         _gameStatusTimer.Start();
@@ -405,6 +415,11 @@ public partial class MainWindow : Window
         }
         try
         {
+            if (_radioLibVlc is null || _radioMediaPlayer is null)
+            {
+                RadioStatusText.Text = "Аудиодвижок VLC недоступен. Открой crash.log для диагностики.";
+                return;
+            }
             _radioMediaPlayer.Stop();
             using var media = new Media(_radioLibVlc, station.StreamUrl, FromType.FromLocation);
             if (!_radioMediaPlayer.Play(media))
@@ -418,7 +433,7 @@ public partial class MainWindow : Window
 
     private void RadioStop_Click(object sender, RoutedEventArgs e)
     {
-        _radioMediaPlayer.Stop();
+        _radioMediaPlayer?.Stop();
         RadioStatusText.Text = "Воспроизведение остановлено.";
     }
 
