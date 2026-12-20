@@ -141,6 +141,38 @@ try {
         }
     }
 
+    # Version marker and a bounded string scan help identify the renderer and screen path.
+    $stringHits = [System.Collections.Generic.List[string]]::new()
+    $asciiText = [System.Text.Encoding]::ASCII.GetString($bytes)
+    $unicodeText = [System.Text.Encoding]::Unicode.GetString($bytes)
+    $stringPattern = '(?i)(d3d11\\.dll|dxgi\\.dll|opengl32\\.dll|D3D11CreateDevice|CreateDXGIFactory[A-Za-z0-9]*|IDXGISwapChain|ID3D11[A-Za-z0-9_]*|Direct3D|OpenGL|memserver_texture_queue_processor|memserver|texture_queue|gps_screen|dashboard_screen|screen_[a-z0-9_]+|render_[a-z0-9_]+)'
+    foreach ($match in [regex]::Matches($asciiText, $stringPattern)) {
+        $offset = [long]$match.Index
+        $sectionName = 'header'
+        $rvaText = 'n/a'
+        foreach ($s in $sections) {
+            if ($offset -ge $s.RawPointer -and $offset -lt ($s.RawPointer + $s.RawLength)) {
+                $sectionName = $s.Name
+                $rvaText = ('0x{0:X8}' -f ($s.VirtualAddress + ($offset - $s.RawPointer)))
+                break
+            }
+        }
+        $stringHits.Add(('[ASCII] file=0x{0:X8} section={1} RVA={2} text={3}' -f $offset,$sectionName,$rvaText,$match.Value))
+    }
+    foreach ($match in [regex]::Matches($unicodeText, $stringPattern)) {
+        $offset = [long]($match.Index * 2)
+        $sectionName = 'header'
+        $rvaText = 'n/a'
+        foreach ($s in $sections) {
+            if ($offset -ge $s.RawPointer -and $offset -lt ($s.RawPointer + $s.RawLength)) {
+                $sectionName = $s.Name
+                $rvaText = ('0x{0:X8}' -f ($s.VirtualAddress + ($offset - $s.RawPointer)))
+                break
+            }
+        }
+        $stringHits.Add(('[UTF16] file=0x{0:X8} section={1} RVA={2} text={3}' -f $offset,$sectionName,$rvaText,$match.Value))
+    }
+
     $fi = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($ExePath)
     $fileHash = (Get-FileHash -LiteralPath $ExePath -Algorithm SHA256).Hash
     $selected = $imports | Where-Object {
@@ -149,7 +181,7 @@ try {
     }
 
     $lines = [System.Collections.Generic.List[string]]::new()
-    $lines.Add('CurPlay / ETS2 1.43 executable diagnostic')
+    $lines.Add('CurPlay / ETS2 1.43 executable diagnostic v2')
     $lines.Add(('Generated: {0:yyyy-MM-dd HH:mm:ss zzz}' -f (Get-Date)))
     $lines.Add("File: $ExePath")
     $lines.Add("FileVersion: $($fi.FileVersion)")
@@ -177,6 +209,14 @@ try {
     $lines.Add('')
     $lines.Add('GRAPHICS-RELATED IMPORTS:')
     foreach ($item in $selected) { $lines.Add($item) }
+    $lines.Add('')
+    $lines.Add('')
+    $lines.Add('RENDERER / SCREEN STRING SCAN:')
+    if ($stringHits.Count -eq 0) {
+        $lines.Add('No matching ASCII/UTF-16 strings found.')
+    } else {
+        foreach ($hit in ($stringHits | Select-Object -Unique | Select-Object -First 250)) { $lines.Add($hit) }
+    }
     $lines.Add('')
     $lines.Add('END OF REPORT')
 
