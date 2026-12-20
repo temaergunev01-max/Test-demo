@@ -157,7 +157,12 @@ try {
         if ($s.Name -eq '.text' -and $s.RawLength -gt 0 -and ($s.RawPointer + $s.RawLength) -le $bytes.Length) {
             $segment = [byte[]]::new([int]$s.RawLength)
             [Array]::Copy($bytes, [int]$s.RawPointer, $segment, 0, [int]$s.RawLength)
-            $sha = [Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($segment))
+            $hasher = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $sha = ([BitConverter]::ToString($hasher.ComputeHash($segment))).Replace('-', '')
+            } finally {
+                $hasher.Dispose()
+            }
             $lines.Add("TEXT_SHA256: $sha")
         }
     }
