@@ -73,7 +73,7 @@ public sealed class Ets2TelemetryInstaller
                     if ($targetHash -ne $newHash) { throw ('Проверка копии не пройдена: ' + $item.Name) }
                     $installed += ($item.Name + ': установлен')
                 }
-                [IO.File]::WriteAllText($result, ('Плагины CurPlay установлены. ' + ($installed -join '; ') + '. Резервные копии прежних DLL сохранены, если они существовали.'))
+                [IO.File]::WriteAllText($result, ('Плагины CurPlay установлены. ' + ($installed -join '; ') + '. После запуска ETS2 диагностический журнал появится в Documents\\Euro Truck Simulator 2\\CurPlayScreenBridge.log. Резервные копии прежних DLL сохранены, если они существовали.'))
                 exit 0
             } catch {
                 [IO.File]::WriteAllText($result, ('Ошибка установки: ' + $_.Exception.Message))
