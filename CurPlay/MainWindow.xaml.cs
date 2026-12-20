@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             RefreshGameStatus();
+            EnsureTruckScreenPublisher();
             await LoadRadioCatalogAsync();
         };
         Closed += (_, _) =>
@@ -87,6 +88,31 @@ public partial class MainWindow : Window
             _telemetryService.Dispose();
         };
         _gameStatusTimer.Start();
+    }
+
+    private void EnsureTruckScreenPublisher()
+    {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        if (string.IsNullOrWhiteSpace(gamePath))
+            return;
+
+        var modPath = Path.Combine(gamePath, "mod", "curplay_screen.scs");
+        var pluginPath = Ets2TelemetryService.FindPluginPath(gamePath);
+        if (!File.Exists(modPath) || pluginPath is null)
+            return;
+
+        if (_truckScreenWindow is null)
+        {
+            _truckScreenWindow = new TruckScreenWindow();
+            _truckScreenWindow.Closed += (_, _) => _truckScreenWindow = null;
+        }
+
+        // Load the WPF visual tree and start its frame publisher without keeping a second window on the desktop.
+        if (!_truckScreenWindow.IsVisible)
+        {
+            _truckScreenWindow.Show();
+            _truckScreenWindow.Hide();
+        }
     }
 
     private void OpenTruckScreen_Click(object sender, RoutedEventArgs e)
@@ -1005,6 +1031,7 @@ public partial class MainWindow : Window
             MessageBox.Show(result.Message, "CurPlay — телеметрия",
                 MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
             RefreshTelemetry();
+            if (result.Success) EnsureTruckScreenPublisher();
         }
         finally
         {
@@ -1039,6 +1066,7 @@ public partial class MainWindow : Window
             var result = await _screenModInstaller.InstallAsync(gamePath);
             MessageBox.Show(result.Message, "CurPlay — экран грузовика",
                 MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            if (result.Success) EnsureTruckScreenPublisher();
         }
         finally
         {
