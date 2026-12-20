@@ -26,37 +26,54 @@ public sealed class Ets2TelemetryInstaller
         if (architecture is null)
             return new(false, "Не найден исполняемый файл ETS2 в bin\\win_x64 или bin\\win_x86.");
 
-        var sourcePath = Path.Combine(AppContext.BaseDirectory, "Assets", "Telemetry", architecture, "scs-telemetry.dll");
-        if (!File.Exists(sourcePath))
-            return new(false, $"В комплекте CurPlay отсутствует телеметрия для {architecture}. Проверь целостность архива приложения.");
+        var assetDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "Telemetry", architecture);
+        var telemetrySource = Path.Combine(assetDirectory, "scs-telemetry.dll");
+        var bridgeSource = Path.Combine(assetDirectory, "CurPlayScreenBridge.dll");
+        if (!File.Exists(telemetrySource) || !File.Exists(bridgeSource))
+            return new(false, $"В комплекте CurPlay отсутствует телеметрия или CurPlayScreenBridge для {architecture}. Проверь целостность архива приложения.");
 
         var resultPath = Path.Combine(Path.GetTempPath(), $"CurPlay-telemetry-{Guid.NewGuid():N}.txt");
         var gamePathEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(Path.GetFullPath(gamePath)));
-        var sourcePathEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(Path.GetFullPath(sourcePath)));
+        var telemetrySourceEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(Path.GetFullPath(telemetrySource)));
+        var bridgeSourceEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(Path.GetFullPath(bridgeSource)));
         var resultPathEncoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(resultPath));
 
         var script = $$"""
             $ErrorActionPreference = 'Stop'
             $game = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{gamePathEncoded}}'))
-            $source = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{sourcePathEncoded}}'))
+            $telemetrySource = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{telemetrySourceEncoded}}'))
+            $bridgeSource = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{bridgeSourceEncoded}}'))
             $result = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{resultPathEncoded}}'))
             try {
-                $pluginDir = Join-Path $game 'bin\{{gameBin}}\plugins'
-                $target = Join-Path $pluginDir 'scs-telemetry.dll'
-                if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Файл телеметрии CurPlay не найден.' }
+                $pluginDir = Join-Path $game 'bin\\{{gameBin}}\\plugins'
                 New-Item -ItemType Directory -Path $pluginDir -Force | Out-Null
-                if (Test-Path -LiteralPath $target -PathType Leaf) {
-                    $oldHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
-                    $newHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
-                    if ($oldHash -eq $newHash) {
-                        [IO.File]::WriteAllText($result, 'Телеметрия уже установлена и актуальна.')
-                        exit 0
+
+                $items = @(
+                    @{ Source = $telemetrySource; Name = 'scs-telemetry.dll' },
+                    @{ Source = $bridgeSource; Name = 'CurPlayScreenBridge.dll' }
+                )
+                $installed = @()
+                foreach ($item in $items) {
+                    if (-not (Test-Path -LiteralPath $item.Source -PathType Leaf)) {
+                        throw ('Не найден файл плагина: ' + $item.Source)
                     }
-                    $backup = $target + '.curplay-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-                    Copy-Item -LiteralPath $target -Destination $backup -Force
+                    $target = Join-Path $pluginDir $item.Name
+                    $newHash = (Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash
+                    if (Test-Path -LiteralPath $target -PathType Leaf) {
+                        $oldHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+                        if ($oldHash -eq $newHash) {
+                            $installed += ($item.Name + ': актуален')
+                            continue
+                        }
+                        $backup = $target + '.curplay-backup-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+                        Copy-Item -LiteralPath $target -Destination $backup -Force
+                    }
+                    Copy-Item -LiteralPath $item.Source -Destination $target -Force
+                    $targetHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash
+                    if ($targetHash -ne $newHash) { throw ('Проверка копии не пройдена: ' + $item.Name) }
+                    $installed += ($item.Name + ': установлен')
                 }
-                Copy-Item -LiteralPath $source -Destination $target -Force
-                [IO.File]::WriteAllText($result, 'Телеметрия успешно установлена. Резервная копия прежней DLL сохранена, если она существовала.')
+                [IO.File]::WriteAllText($result, ('Плагины CurPlay установлены. ' + ($installed -join '; ') + '. Резервные копии прежних DLL сохранены, если они существовали.'))
                 exit 0
             } catch {
                 [IO.File]::WriteAllText($result, ('Ошибка установки: ' + $_.Exception.Message))
@@ -89,7 +106,7 @@ public sealed class Ets2TelemetryInstaller
                 File.Delete(resultPath);
 
             return new(process.ExitCode == 0, string.IsNullOrWhiteSpace(message)
-                ? process.ExitCode == 0 ? "Телеметрия установлена." : "Установщик завершился с ошибкой. Проверь права доступа к папке ETS2."
+                ? process.ExitCode == 0 ? "Плагины CurPlay установлены." : "Установщик завершился с ошибкой. Проверь права доступа к папке ETS2."
                 : message);
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -98,7 +115,7 @@ public sealed class Ets2TelemetryInstaller
         }
         catch (Exception ex) when (ex is Win32Exception or IOException or UnauthorizedAccessException or SecurityException)
         {
-            return new(false, "Не удалось установить телеметрию: " + ex.Message);
+            return new(false, "Не удалось установить плагины CurPlay: " + ex.Message);
         }
         finally
         {
