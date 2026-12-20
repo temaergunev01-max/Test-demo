@@ -12,6 +12,9 @@
 #include <iomanip>
 #include <sstream>
 #include <string>
+#include <algorithm>
+#include <vector>
+#include <utility>
 
 #pragma comment(lib, "Psapi.lib")
 
@@ -114,6 +117,127 @@ void DescribeExport(const wchar_t* moduleName, const char* moduleLabel, const ch
     WriteLine(std::string("EXPORT ") + moduleLabel + "!" + exportName + "=" + Hex(address));
 }
 
+
+void ScanForScreenAssetReferences(HMODULE module) {
+    if (!module) return;
+    const auto* base = reinterpret_cast<const std::uint8_t*>(module);
+    const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE || dos->e_lfanew <= 0) {
+        WriteLine("SCREEN_SCAN invalid-dos-header");
+        return;
+    }
+    const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE || nt->OptionalHeader.SizeOfImage == 0) {
+        WriteLine("SCREEN_SCAN invalid-nt-header");
+        return;
+    }
+
+    const IMAGE_SECTION_HEADER* sections = IMAGE_FIRST_SECTION(nt);
+    const IMAGE_SECTION_HEADER* textSection = nullptr;
+    std::vector<std::pair<std::string, std::uintptr_t>> strings;
+    const std::string_view needles[] = {
+        "/vehicle/truck/share/gps.tobj",
+        "/vehicle/truck/share/dashboard.tobj",
+        "/ui/gps.sii",
+        "/ui/dashboard.sii",
+        "gps.tobj",
+        "dashboard.tobj",
+        "gps.sii",
+        "dashboard.sii"
+    };
+
+    WriteLine("SCREEN_SCAN begin executable image for known stock-screen asset names");
+    for (unsigned s = 0; s < nt->FileHeader.NumberOfSections; ++s) {
+        char sectionName[9]{};
+        std::memcpy(sectionName, sections[s].Name, 8);
+        if (std::string_view(sectionName) == ".text") textSection = &sections[s];
+
+        const std::size_t rva = sections[s].VirtualAddress;
+        if (rva >= nt->OptionalHeader.SizeOfImage) continue;
+        const std::size_t available = nt->OptionalHeader.SizeOfImage - rva;
+        const std::size_t sectionSize = std::min<std::size_t>(
+            sections[s].Misc.VirtualSize ? sections[s].Misc.VirtualSize : sections[s].SizeOfRawData,
+            available);
+        if (sectionSize == 0) continue;
+
+        const auto* bytes = base + rva;
+        for (const auto needle : needles) {
+            if (needle.size() + 1 > sectionSize) continue;
+            for (std::size_t offset = 0; offset + needle.size() < sectionSize; ++offset) {
+                if (std::memcmp(bytes + offset, needle.data(), needle.size()) == 0
+                    && bytes[offset + needle.size()] == 0) {
+                    const auto address = reinterpret_cast<std::uintptr_t>(bytes + offset);
+                    strings.emplace_back(std::string(needle), address);
+                    std::ostringstream line;
+                    line << "SCREEN_ASSET_STRING name=" << needle
+                         << " section=" << sectionName
+                         << " rva=" << Hex(rva + offset)
+                         << " va=" << Hex(address);
+                    WriteLine(line.str());
+                }
+            }
+        }
+    }
+
+    if (strings.empty()) {
+        WriteLine("SCREEN_SCAN no known stock-screen asset strings found in executable image");
+        return;
+    }
+    if (!textSection) {
+        WriteLine("SCREEN_SCAN executable has no .text section");
+        return;
+    }
+
+    const std::size_t textRva = textSection->VirtualAddress;
+    if (textRva >= nt->OptionalHeader.SizeOfImage) return;
+    const std::size_t textSize = std::min<std::size_t>(
+        textSection->Misc.VirtualSize ? textSection->Misc.VirtualSize : textSection->SizeOfRawData,
+        nt->OptionalHeader.SizeOfImage - textRva);
+    const auto* code = base + textRva;
+    unsigned xrefCount = 0;
+
+#if defined(_WIN64)
+    // Find x64 RIP-relative LEA instructions that directly reference the asset strings.
+    // This is read-only discovery; candidates are logged, never patched or executed.
+    for (std::size_t offset = 0; offset + 7 <= textSize; ++offset) {
+        const std::uint8_t rex = code[offset];
+        if ((rex != 0x48 && rex != 0x4C) || code[offset + 1] != 0x8D
+            || (code[offset + 2] & 0xC7) != 0x05) continue;
+
+        std::int32_t displacement = 0;
+        std::memcpy(&displacement, code + offset + 3, sizeof(displacement));
+        const auto instructionEnd = reinterpret_cast<std::uintptr_t>(code + offset + 7);
+        const auto target = static_cast<std::uintptr_t>(
+            static_cast<std::intptr_t>(instructionEnd) + displacement);
+
+        for (const auto& item : strings) {
+            if (target != item.second) continue;
+            const std::size_t begin = offset > 48 ? offset - 48 : 0;
+            const std::size_t end = std::min<std::size_t>(textSize, offset + 64);
+            std::ostringstream line;
+            line << "SCREEN_ASSET_XREF name=" << item.first
+                 << " instructionRva=" << Hex(textRva + offset)
+                 << " targetRva=" << Hex(target - reinterpret_cast<std::uintptr_t>(base))
+                 << " bytes=";
+            for (std::size_t i = begin; i < end; ++i) {
+                line << std::hex << std::uppercase << std::setw(2) << std::setfill('0')
+                     << static_cast<unsigned>(code[i]);
+            }
+            WriteLine(line.str());
+            ++xrefCount;
+        }
+    }
+#else
+    WriteLine("SCREEN_SCAN x86 executable: direct RIP-relative xref scan not applicable");
+#endif
+
+    std::ostringstream summary;
+    summary << "SCREEN_SCAN complete strings=" << strings.size()
+            << " directCodeReferences=" << xrefCount
+            << " mode=read-only";
+    WriteLine(summary.str());
+}
+
 void CaptureRuntimeInventory() {
     wchar_t exePath[MAX_PATH]{};
     GetModuleFileNameW(nullptr, exePath, MAX_PATH);
@@ -123,6 +247,7 @@ void CaptureRuntimeInventory() {
     DescribeModule(L"d3d11.dll", "d3d11.dll");
     DescribeModule(L"dxgi.dll", "dxgi.dll");
     DescribeModule(L"prism3d.dll", "prism3d.dll");
+    ScanForScreenAssetReferences(GetModuleHandleW(nullptr));
     DescribeExport(L"d3d11.dll", "d3d11.dll", "D3D11CreateDevice");
     DescribeExport(L"d3d11.dll", "d3d11.dll", "D3D11CreateDeviceAndSwapChain");
     DescribeExport(L"dxgi.dll", "dxgi.dll", "CreateDXGIFactory");
