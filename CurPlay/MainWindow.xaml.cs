@@ -309,9 +309,12 @@ public partial class MainWindow : Window
 
     private void SetBrush(string key, string color)
     {
-        if (Application.Current.Resources[key] is System.Windows.Media.SolidColorBrush brush
-            && System.Windows.Media.ColorConverter.ConvertFromString(color) is System.Windows.Media.Color parsed)
-            brush.Color = parsed;
+        if (System.Windows.Media.ColorConverter.ConvertFromString(color) is System.Windows.Media.Color parsed)
+        {
+            // WPF may freeze SolidColorBrush instances loaded from shared XAML resources.
+            // Replace the resource instead of mutating a potentially read-only brush.
+            Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(parsed);
+        }
     }
 
     private static MusicTrack ReadTrackMetadata(string path)
