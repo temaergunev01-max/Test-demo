@@ -13,6 +13,7 @@ using CurPlay.Services;
 using Microsoft.Web.WebView2.Core;
 using TagFile = TagLib.File;
 using System.Windows.Media.Imaging;
+using LibVLCSharp.Shared;
 
 namespace CurPlay;
 
@@ -31,6 +32,8 @@ public partial class MainWindow : Window
     private readonly List<RadioStation> _radioStations = new();
     private static readonly HttpClient RadioHttpClient = CreateRadioHttpClient();
     private bool _radioCatalogLoaded;
+    private readonly LibVLC _radioLibVlc;
+    private readonly MediaPlayer _radioMediaPlayer;
 
     private static HttpClient CreateRadioHttpClient()
     {
@@ -43,6 +46,11 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Core.Initialize();
+        _radioLibVlc = new LibVLC("--network-caching=2500", "--live-caching=2500", "--http-reconnect");
+        _radioMediaPlayer = new MediaPlayer(_radioLibVlc);
+        _radioMediaPlayer.Playing += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "В эфире · поток воспроизводится.");
+        _radioMediaPlayer.EncounteredError += (_, _) => Dispatcher.BeginInvoke(() => RadioStatusText.Text = "Эта станция не отвечает или её поток недоступен. Выбери другую станцию.");
         LoadAppearanceAndMusic();
         InitializeRadioStations();
         _gameStatusTimer.Tick += (_, _) =>
@@ -60,7 +68,9 @@ public partial class MainWindow : Window
         {
             _gameStatusTimer.Stop();
             _playbackTimer.Stop();
-            RadioPlayer.Stop();
+            _radioMediaPlayer.Stop();
+            _radioMediaPlayer.Dispose();
+            _radioLibVlc.Dispose();
             _telemetryService.Dispose();
         };
         _gameStatusTimer.Start();
@@ -395,9 +405,10 @@ public partial class MainWindow : Window
         }
         try
         {
-            RadioPlayer.Stop();
-            RadioPlayer.Source = new Uri(station.StreamUrl);
-            RadioPlayer.Play();
+            _radioMediaPlayer.Stop();
+            using var media = new Media(_radioLibVlc, station.StreamUrl, FromType.FromLocation);
+            if (!_radioMediaPlayer.Play(media))
+                throw new InvalidOperationException("VLC не смог открыть этот поток.");
             RadioNowPlayingText.Text = station.Name;
             RadioGenreText.Text = station.Genre;
             RadioStatusText.Text = "Подключаемся к эфиру...";
@@ -407,23 +418,20 @@ public partial class MainWindow : Window
 
     private void RadioStop_Click(object sender, RoutedEventArgs e)
     {
-        RadioPlayer.Stop();
+        _radioMediaPlayer.Stop();
         RadioStatusText.Text = "Воспроизведение остановлено.";
-    }
-
-    private void RadioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
-    {
-        RadioStatusText.Text = "Поток не поддерживается или временно недоступен. Попробуй другую станцию.";
     }
 
     private void VkMusicSearch_Click(object sender, RoutedEventArgs e)
     {
-        VkMusicStatusText.Text = "Поиск станет доступен после настройки официальной авторизации VK.";
+        VkMusicStatusText.Text = "VK Музыка пока не подключена. Для реального каталога нужен официальный доступ VK ID и разрешённые VK методы; CurPlay пока не имеет идентификатора приложения и токена.";
+        MessageBox.Show("Подключение VK Музыки ещё не настроено. CurPlay не должен запрашивать пароль VK напрямую. Для интеграции требуется зарегистрированное приложение VK ID, его Client ID и разрешённый доступ к нужным методам API. Сейчас этих данных в проекте нет, поэтому поиск и воспроизведение пока не активны.", "CurPlay — подключение VK Музыки", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void VkVideoSearch_Click(object sender, RoutedEventArgs e)
     {
-        VkVideoStatusText.Text = "Поиск станет доступен после настройки официальной авторизации VK.";
+        VkVideoStatusText.Text = "VK Видео пока не подключено. Нужна официальная авторизация VK ID и доступ к API видео.";
+        MessageBox.Show("Подключение VK Видео ещё не настроено. Для поиска и получения списка видео требуется Client ID приложения VK ID и авторизация с разрешёнными правами API. Сейчас эти данные не заданы, поэтому кнопка показывает инструкцию, а не запускает фиктивный поиск.", "CurPlay — подключение VK Видео", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private sealed class RadioStation
