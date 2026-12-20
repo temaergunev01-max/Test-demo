@@ -8,6 +8,22 @@ public sealed class Ets2TelemetryService : IDisposable
 {
     private const string MapName = "Local\\SCSTelemetry";
     private const int MapSize = 32 * 1024;
+
+    // Offsets are relative to scsTelemetryMap_t in the exact SCS plugin header
+    // revision used by this repository's build workflow.
+    private const int SdkActiveOffset = 0;
+    private const int PausedOffset = 4;
+    private const int TimestampOffset = 8;
+    private const int GearOffset = 504;
+    private const int DashboardGearOffset = 508;
+    private const int SpeedOffset = 948;
+    private const int EngineRpmOffset = 952;
+    private const int FuelLitresOffset = 1000;
+    private const int RouteDistanceMetresOffset = 1060;
+    private const int SpeedLimitOffset = 1068;
+    private const int PositionXOffset = 2200;
+    private const int PositionZOffset = 2216;
+
     private MemoryMappedFile? _map;
     private MemoryMappedViewAccessor? _view;
     private readonly byte[] _buffer = new byte[MapSize];
@@ -31,29 +47,48 @@ public sealed class Ets2TelemetryService : IDisposable
         try
         {
             EnsureConnected();
-            if (_view is null) return false;
+            if (_view is null)
+                return false;
 
             _view.ReadArray(0, _buffer, 0, _buffer.Length);
-            if (_buffer[0] == 0) return false;
 
-            var timestamp = BitConverter.ToUInt64(_buffer, 8);
-            if (timestamp == 0) return false;
+            // Never interpret an uninitialized or inactive shared-memory map.
+            if (_buffer[SdkActiveOffset] == 0
+                || BitConverter.ToUInt64(_buffer, TimestampOffset) == 0)
+                return false;
 
-            // Offsets below follow scsTelemetryMap_t from the exact SCS plugin source revision
-            // built by the repository workflow. The previous offsets were incorrect.
-            // Navigation distance is stored in metres by the SCS SDK.
-            // Convert to kilometres before exposing it to the UI.
+            var speed = ReadFloat(SpeedOffset);
+            var rpm = ReadFloat(EngineRpmOffset);
+            var fuel = ReadFloat(FuelLitresOffset);
+            var routeMetres = ReadFloat(RouteDistanceMetresOffset);
+            var speedLimit = ReadFloat(SpeedLimitOffset);
+
+            // Reject invalid fields rather than displaying unrelated struct data
+            // as believable truck telemetry.
+            if (!InRange(speed, 0f, 250f)
+                || !InRange(rpm, 0f, 10000f)
+                || !InRange(fuel, 0f, 3000f)
+                || !InRange(routeMetres, 0f, 3000000f)
+                || !InRange(speedLimit, 0f, 200f))
+                return false;
+
+            var gear = BitConverter.ToInt32(_buffer, GearOffset);
+            if (gear is < -1 or > 32)
+                gear = BitConverter.ToInt32(_buffer, DashboardGearOffset);
+            if (gear is < -1 or > 32)
+                gear = 0;
+
             snapshot = new Ets2TelemetrySnapshot
             {
-                IsPaused = _buffer[4] != 0,
-                SpeedKmh = ReadFloat(704) * 3.6f,
-                Rpm = ReadFloat(708),
-                FuelLitres = ReadFloat(756),
-                NavigationDistanceKm = ReadFloat(816) / 1000f,
-                SpeedLimitKmh = ReadFloat(824) * 3.6f,
-                Gear = BitConverter.ToInt32(_buffer, 508),
-                PositionX = ReadDouble(2200),
-                PositionZ = ReadDouble(2216)
+                IsPaused = _buffer[PausedOffset] != 0,
+                SpeedKmh = speed * 3.6f,
+                Rpm = rpm,
+                FuelLitres = fuel,
+                NavigationDistanceKm = routeMetres / 1000f,
+                SpeedLimitKmh = speedLimit * 3.6f,
+                Gear = gear,
+                PositionX = ReadDouble(PositionXOffset),
+                PositionZ = ReadDouble(PositionZOffset)
             };
             return true;
         }
@@ -84,12 +119,17 @@ public sealed class Ets2TelemetryService : IDisposable
         }
     }
 
+    private static bool InRange(float value, float min, float max) =>
+        float.IsFinite(value) && value >= min && value <= max;
+
     private float ReadFloat(int offset) => BitConverter.ToSingle(_buffer, offset);
     private double ReadDouble(int offset) => BitConverter.ToDouble(_buffer, offset);
 
     private void EnsureConnected()
     {
-        if (_view is not null) return;
+        if (_view is not null)
+            return;
+
         _map = MemoryMappedFile.OpenExisting(MapName, MemoryMappedFileRights.Read);
         _view = _map.CreateViewAccessor(0, MapSize, MemoryMappedFileAccess.Read);
     }
