@@ -298,24 +298,43 @@ public partial class MainWindow : Window
     {
         if (_radioCatalogLoaded) return;
         _radioCatalogLoaded = true;
-        RadioStatusText.Text = "Загружаем онлайн-каталог радиостанций...";
+        RadioStatusText.Text = "Загружаем расширенный каталог русскоязычных радиостанций...";
         try
         {
-            var url = "https://de1.api.radio-browser.info/json/stations/search?language=russian&limit=120&order=clickcount&reverse=true&hidebroken=true";
-            using var response = await RadioHttpClient.GetAsync(url);
-            response.EnsureSuccessStatusCode();
-            await using var stream = await response.Content.ReadAsStreamAsync();
-            var stations = await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+            // Merge Russian-language stations with stations registered in Russia.
+            var catalogUrls = new[]
+            {
+                "https://de1.api.radio-browser.info/json/stations/search?language=russian&limit=1000&order=clickcount&reverse=true&hidebroken=true",
+                "https://de1.api.radio-browser.info/json/stations/search?countrycode=RU&limit=1000&order=clickcount&reverse=true&hidebroken=true"
+            };
+
+            var allStations = new List<RadioBrowserStation>();
+            foreach (var url in catalogUrls)
+            {
+                try
+                {
+                    using var response = await RadioHttpClient.GetAsync(url);
+                    response.EnsureSuccessStatusCode();
+                    await using var stream = await response.Content.ReadAsStreamAsync();
+                    var batch = await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    if (batch is not null) allStations.AddRange(batch);
+                }
+                catch (Exception queryException)
+                {
+                    Debug.WriteLine("Radio Browser query failed: " + queryException);
+                }
+            }
 
             var favorites = _settingsService.Load().RadioFavoriteStations ?? [];
-            var loaded = stations
+            var loaded = allStations
                 .Where(item => !string.IsNullOrWhiteSpace(item.Name)
                     && !string.IsNullOrWhiteSpace(item.UrlResolved)
                     && Uri.TryCreate(item.UrlResolved, UriKind.Absolute, out var uri)
                     && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                .GroupBy(item => item.UrlResolved, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(item => item.UrlResolved!.Trim(), StringComparer.OrdinalIgnoreCase)
                 .Select(group => group.First())
+                .OrderByDescending(item => item.ClickCount)
                 .Select(item =>
                 {
                     var tags = string.Join(" • ", (item.Tags ?? string.Empty)
@@ -333,15 +352,17 @@ public partial class MainWindow : Window
                 _radioStations.Clear();
                 _radioStations.AddRange(loaded);
                 RefreshRadioStations();
-                RadioStatusText.Text = $"Каталог обновлён: {loaded.Count} станций. Выбери эфир.";
+                RadioStatusText.Text = $"Каталог обновлён: {loaded.Count} станций из России и русскоязычного эфира. Некоторые потоки могут быть временно недоступны.";
             }
             else
             {
-                RadioStatusText.Text = "Каталог не вернул станции. Доступен резервный список.";
+                _radioCatalogLoaded = false;
+                RadioStatusText.Text = "Не удалось получить каталог. Проверь интернет; резервный список доступен.";
             }
         }
         catch (Exception ex)
         {
+            _radioCatalogLoaded = false;
             RadioStatusText.Text = "Не удалось обновить каталог. Проверь интернет. Резервный список доступен.";
             Debug.WriteLine("Radio Browser catalog error: " + ex);
         }
@@ -358,6 +379,7 @@ public partial class MainWindow : Window
         [JsonPropertyName("name")] public string? Name { get; set; }
         [JsonPropertyName("tags")] public string? Tags { get; set; }
         [JsonPropertyName("url_resolved")] public string? UrlResolved { get; set; }
+        [JsonPropertyName("clickcount")] public long ClickCount { get; set; }
     }
 
     private void RefreshRadioStations()
