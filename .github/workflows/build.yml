@@ -67,6 +67,30 @@ jobs:
           New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry/win-x86" | Out-Null
           Copy-Item $dll.FullName "CurPlay/Assets/Telemetry/win-x86/scs-telemetry.dll" -Force
 
+      - name: Build CurPlay ETS2 runtime graphics probe (x64)
+        shell: pwsh
+        run: |
+          cmake -S native/TruckScreenBridge -B probe-build-x64 -G "Visual Studio 18 2026" -A x64 -DCURPLAY_BUILD_RUNTIME_PROBE=ON -DSCS_SDK_INCLUDE_DIR="$((Get-Location).Path)/telemetry-source/scs_sdk/include"
+          if ($LASTEXITCODE -ne 0) { throw "Runtime probe x64 configure failed." }
+          cmake --build probe-build-x64 --config Release --target CurPlayScreenBridge --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Runtime probe x64 build failed." }
+          $dll = Get-ChildItem -Path probe-build-x64 -Filter "CurPlayScreenBridge.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "The x64 CurPlayScreenBridge DLL was not produced." }
+          New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry/win-x64" | Out-Null
+          Copy-Item $dll.FullName "CurPlay/Assets/Telemetry/win-x64/CurPlayScreenBridge.dll" -Force
+
+      - name: Build CurPlay ETS2 runtime graphics probe (x86)
+        shell: pwsh
+        run: |
+          cmake -S native/TruckScreenBridge -B probe-build-x86 -G "Visual Studio 18 2026" -A Win32 -DCURPLAY_BUILD_RUNTIME_PROBE=ON -DSCS_SDK_INCLUDE_DIR="$((Get-Location).Path)/telemetry-source/scs_sdk/include"
+          if ($LASTEXITCODE -ne 0) { throw "Runtime probe x86 configure failed." }
+          cmake --build probe-build-x86 --config Release --target CurPlayScreenBridge --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Runtime probe x86 build failed." }
+          $dll = Get-ChildItem -Path probe-build-x86 -Filter "CurPlayScreenBridge.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "The x86 CurPlayScreenBridge DLL was not produced." }
+          New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry/win-x86" | Out-Null
+          Copy-Item $dll.FullName "CurPlay/Assets/Telemetry/win-x86/CurPlayScreenBridge.dll" -Force
+
       - name: Include third-party license
         shell: pwsh
         run: |
