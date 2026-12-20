@@ -8,7 +8,7 @@ using CurPlay.Models;
 using System.Windows.Threading;
 using CurPlay.Services;
 using Microsoft.Web.WebView2.Core;
-using TagLib;
+using TagFile = TagLib.File;
 using System.Windows.Media.Imaging;
 
 namespace CurPlay;
@@ -326,7 +326,7 @@ public partial class MainWindow : Window
 
         try
         {
-            using var file = TagLib.File.Create(path);
+            using var file = TagFile.Create(path);
             if (!string.IsNullOrWhiteSpace(file.Tag.Title))
                 track.Title = file.Tag.Title.Trim();
 
