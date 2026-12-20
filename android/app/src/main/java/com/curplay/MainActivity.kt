@@ -13,7 +13,7 @@ import java.net.URLEncoder
 import java.util.concurrent.Executors
 import android.content.ComponentName
 import android.media.MediaMetadata
-import android.media.session.MediaController
+import android.media.session.MediaController as AndroidMediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import androidx.activity.ComponentActivity
@@ -71,6 +71,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController as Media3Controller
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 
 private val Background = Color(0xFF0B1119)
 private val Panel = Color(0xFF151F2B)
@@ -84,8 +89,8 @@ private data class RadioStation(val name: String, val country: String, val strea
 class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var radioPlayer: MediaController? = null
-    private var radioControllerFuture: ListenableFuture<MediaController>? = null
+    private var radioPlayer: Media3Controller? = null
+    private var radioControllerFuture: ListenableFuture<Media3Controller>? = null
     private var radioStatus by mutableStateOf("Вставьте ссылку на интернет-поток")
     private var radioIsPlaying by mutableStateOf(false)
     private var radioStations by mutableStateOf<List<RadioStation>>(emptyList())
@@ -169,7 +174,7 @@ class MainActivity : ComponentActivity() {
 
     private fun connectRadioService() {
         val token = SessionToken(this, ComponentName(this, RadioPlaybackService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
+        val future = Media3Controller.Builder(this, token).buildAsync()
         radioControllerFuture = future
         future.addListener({
             runCatching {
@@ -195,13 +200,13 @@ class MainActivity : ComponentActivity() {
         }, { command -> mainHandler.post(command) })
     }
     private val mediaManager by lazy { getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager }
-    private var activeController: MediaController? = null
+    private var activeController: AndroidMediaController? = null
     private var sessionsListenerRegistered = false
     private var mediaTitle by mutableStateOf("Медиаплеер не подключён")
     private var mediaArtist by mutableStateOf("Разрешите доступ к медиасеансам")
     private var mediaPlaying by mutableStateOf(false)
     private var hasMediaSession by mutableStateOf(false)
-    private val controllerCallback = object : MediaController.Callback() {
+    private val controllerCallback = object : AndroidMediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) { updateMetadata(metadata) }
         override fun onPlaybackStateChanged(state: PlaybackState?) { mediaPlaying = state?.state == PlaybackState.STATE_PLAYING }
         override fun onSessionDestroyed() {
@@ -228,7 +233,7 @@ class MainActivity : ComponentActivity() {
             selectMediaSession(mediaManager.getActiveSessions(ComponentName(this, CurPlayNotificationListener::class.java)))
         } catch (_: SecurityException) { hasMediaSession = false }
     }
-    private fun selectMediaSession(controllers: List<MediaController>) {
+    private fun selectMediaSession(controllers: List<AndroidMediaController>) {
         val next = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: controllers.firstOrNull()
         if (activeController?.sessionToken != next?.sessionToken) {
@@ -281,7 +286,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
     override fun onDestroy() {
-        radioControllerFuture?.let { MediaController.releaseFuture(it) }
+        radioControllerFuture?.let { Media3Controller.releaseFuture(it) }
         radioPlayer = null
         radioExecutor.shutdownNow()
         super.onDestroy()
