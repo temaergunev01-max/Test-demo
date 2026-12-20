@@ -37,7 +37,7 @@
 </StackPanel></ScrollViewer>
 <Grid x:Name="MapPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
  <Grid Margin="28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <StackPanel Margin="0,0,0,18"><TextBlock Text="Карта Euro Truck Simulator 2" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><TextBlock Text="Игровая карта и положение грузовика" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/><Button Content="УСТАНОВИТЬ ТЕЛЕМЕТРИЮ" Click="InstallTelemetry_Click" HorizontalAlignment="Left" MinWidth="230" Height="38" Margin="0,12,0,0"/></StackPanel>
+  <StackPanel Margin="0,0,0,18"><TextBlock Text="Карта Euro Truck Simulator 2" FontSize="26" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/><TextBlock Text="Игровая карта и положение грузовика" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="УСТАНОВИТЬ ТЕЛЕМЕТРИЮ" Click="InstallTelemetry_Click" MinWidth="230" Height="38" Margin="0,0,10,0"/><Button Content="ОТКРЫТЬ ОКНО ЭКРАНА МАГНИТОЛЫ" Click="OpenTruckScreen_Click" MinWidth="270" Height="38" Background="#1B4C43"/></StackPanel><TextBlock Text="Это отдельное окно-источник для будущего вывода на GPS-экран через совместимый плагин ETS2. Само по себе оно ещё не меняет экран в кабине." Foreground="{DynamicResource MutedBrush}" FontSize="10" TextWrapping="Wrap" MaxWidth="720" Margin="0,8,0,0"/></StackPanel>
   <Border Grid.Row="1" Background="#111D29" CornerRadius="18" ClipToBounds="True">
    <Grid><Canvas>
     <Path Data="M-50,110 C150,10 250,250 450,120 S760,30 1050,180" Stroke="#3A566A" StrokeThickness="18" />
