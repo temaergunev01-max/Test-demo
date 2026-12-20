@@ -34,9 +34,9 @@
             <TextBlock x:Name="TrackSubtitleText" Text="VK Музыка  ·  Радио  ·  Мой плеер" Foreground="#91A5B8" FontSize="12" Margin="0,6,0,0" HorizontalAlignment="Center"/>
           </StackPanel>
           <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center">
-            <Button Content="|◀" Width="54" Height="42" Margin="4" Background="#20364A"/>
-            <Button Content="▶ / Ⅱ" Width="86" Height="42" Margin="4" Background="#1B4C43"/>
-            <Button Content="▶|" Width="54" Height="42" Margin="4" Background="#20364A"/>
+            <Button Content="|◀" Width="54" Height="42" Margin="4" Background="#20364A" Click="PreviousTrack_Click"/>
+            <Button x:Name="PlayPauseScreenButton" Content="▶" Width="86" Height="42" Margin="4" Background="#1B4C43" Click="PlayPause_Click"/>
+            <Button Content="▶|" Width="54" Height="42" Margin="4" Background="#20364A" Click="NextTrack_Click"/>
           </StackPanel>
         </Grid>
       </Border>
