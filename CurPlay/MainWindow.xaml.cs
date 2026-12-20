@@ -311,9 +311,9 @@ public partial class MainWindow : Window
     {
         if (System.Windows.Media.ColorConverter.ConvertFromString(color) is System.Windows.Media.Color parsed)
         {
-            // WPF may freeze SolidColorBrush instances loaded from shared XAML resources.
-            // Replace the resource instead of mutating a potentially read-only brush.
-            Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(parsed);
+            // Store the themed brush in this window's writable resource dictionary.
+            // DynamicResource references resolve this local value before the application-level default.
+            Resources[key] = new System.Windows.Media.SolidColorBrush(parsed);
         }
     }
 
