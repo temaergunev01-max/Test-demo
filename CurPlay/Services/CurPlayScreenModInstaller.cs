@@ -18,6 +18,16 @@ public sealed class CurPlayScreenModInstaller
     private const string ScreenDirectory = "material/ui/curplay";
     private const string TextureName = "screen";
     private const string ModFileName = "curplay_screen.scs";
+    private static readonly string[] CandidateGpsScripts =
+    [
+        "ui/gps.sii",
+        "ui/dashboard/daf_2021_gps.sii",
+        "ui/dashboard/daf_xf_electric_gps.sii",
+        "ui/dashboard/daf_xf_electric_uk_gps.sii",
+        "ui/dashboard/daf_xd_gps.sii",
+        "ui/dashboard/volvo_fh_2021_gps.sii",
+        "ui/dashboard/volvo_fh_2021_mph_gps.sii"
+    ];
 
     public async Task<ScreenModInstallResult> InstallAsync(string gamePath)
     {
@@ -28,10 +38,24 @@ public sealed class CurPlayScreenModInstaller
 
         try
         {
-            var gpsScript = await Task.Run(() => ReadInstalledGpsScript(gamePath));
-            if (gpsScript is null)
+            var gpsScripts = await Task.Run(() => ReadInstalledGpsScripts(gamePath));
+            if (!gpsScripts.TryGetValue("ui/gps.sii", out _))
                 return new(false, "Не удалось найти ui/gps.sii в архивах установленной ETS2 1.43.");
-            var patched = PatchGpsScript(gpsScript);
+
+            var patchedScripts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (scriptPath, scriptText) in gpsScripts)
+            {
+                try
+                {
+                    patchedScripts[scriptPath] = PatchGpsScript(scriptText, GetShownPart(scriptPath));
+                }
+                catch (InvalidDataException) when (!string.Equals(scriptPath, "ui/gps.sii", StringComparison.OrdinalIgnoreCase))
+                {
+                    // A truck-specific UI layout may use a different SII structure; leave that layout untouched.
+                }
+            }
+            if (!patchedScripts.ContainsKey("ui/gps.sii"))
+                return new(false, "В ui/gps.sii не найдена совместимая группа экрана; мод не был установлен.");
 
             var modDirectory = Path.Combine(gamePath, "mod");
             Directory.CreateDirectory(modDirectory);
@@ -67,21 +91,24 @@ public sealed class CurPlayScreenModInstaller
         }
     }
 
-    private static string? ReadInstalledGpsScript(string gamePath)
+    private static Dictionary<string, string> ReadInstalledGpsScripts(string gamePath)
     {
         var archives = Directory.EnumerateFiles(gamePath, "*.scs", SearchOption.TopDirectoryOnly)
             .OrderBy(path => string.Equals(Path.GetFileName(path), "base.scs", StringComparison.OrdinalIgnoreCase) ? 0 : 1)
             .ThenBy(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
 
-        string? found = null;
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var archivePath in archives)
         {
             try
             {
                 using var archive = new ScsHashFsV1Reader(archivePath);
-                var bytes = archive.ReadFile("ui/gps.sii");
-                if (bytes is not null)
-                    found = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes);
+                foreach (var scriptPath in CandidateGpsScripts)
+                {
+                    var bytes = archive.ReadFile(scriptPath);
+                    if (bytes is not null)
+                        found[scriptPath] = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(bytes);
+                }
             }
             catch (NotSupportedException) when (!string.Equals(Path.GetFileName(archivePath), "base.scs", StringComparison.OrdinalIgnoreCase))
             {
@@ -95,7 +122,7 @@ public sealed class CurPlayScreenModInstaller
         return found;
     }
 
-    private static void BuildModArchive(string path, string patchedGpsScript)
+    private static void BuildModArchive(string path, IReadOnlyDictionary<string, string> patchedGpsScripts)
     {
         using var file = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
         using var zip = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: false, Encoding.UTF8);
@@ -114,7 +141,8 @@ public sealed class CurPlayScreenModInstaller
             }
             """);
         AddText(zip, "description.txt", "CurPlay stock GPS screen texture. Requires CurPlay and CurPlayScreenBridge.dll.\n");
-        AddText(zip, "ui/gps.sii", patchedGpsScript);
+        foreach (var script in patchedGpsScripts.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
+            AddText(zip, script.Key, script.Value);
         AddText(zip, $"{ScreenDirectory}/{TextureName}.mat", """
             effect : "ui.rfx"
             {
@@ -194,7 +222,19 @@ public sealed class CurPlayScreenModInstaller
 
     private sealed record UiBlock(string Kind, string Name, int Start, int End);
 
-    private static string PatchGpsScript(string text)
+    private readonly record struct ShownPart(double Left, double Right, double Top, double Bottom);
+
+    private static ShownPart GetShownPart(string scriptPath) => scriptPath switch
+    {
+        "ui/dashboard/daf_2021_gps.sii" or "ui/dashboard/daf_xf_electric_gps.sii"
+            or "ui/dashboard/daf_xf_electric_uk_gps.sii" or "ui/dashboard/daf_xd_gps.sii"
+            => new ShownPart(0.0025, 0.9975, 0.0, 1.0),
+        "ui/dashboard/volvo_fh_2021_gps.sii" or "ui/dashboard/volvo_fh_2021_mph_gps.sii"
+            => new ShownPart(0.0054, 0.9946, 0.0055, 0.9945),
+        _ => new ShownPart(0.005, 0.995, 0.122, 0.735)
+    };
+
+    private static string PatchGpsScript(string text, ShownPart shown)
     {
         const string groupId = "100";
         const string element = "_nameless.curplay.screen";
@@ -217,15 +257,10 @@ public sealed class CurPlayScreenModInstaller
         var t = ParseCoordinate(GetField(lines, group, "coords_t"), "coords_t");
         var b = ParseCoordinate(GetField(lines, group, "coords_b"), "coords_b");
 
-        // The 1.43 generic GPS page is square; the visible display area is the central 99% x 61.3% region.
-        const double shownLeft = 0.005;
-        const double shownRight = 0.995;
-        const double shownTop = 0.122;
-        const double shownBottom = 0.735;
-        var left = RoundCoord(l + (r - l) * shownLeft);
-        var right = RoundCoord(l + (r - l) * shownRight);
-        var top = t - (t - b) * shownTop;
-        var bottom = t - (t - b) * shownBottom;
+        var left = RoundCoord(l + (r - l) * shown.Left);
+        var right = RoundCoord(l + (r - l) * shown.Right);
+        var top = t - (t - b) * shown.Top;
+        var bottom = t - (t - b) * shown.Bottom;
         bottom = top - (top - bottom) * TextureHeight / FrameHeight;
         var topValue = RoundCoord(top);
         var bottomValue = RoundCoord(bottom);
