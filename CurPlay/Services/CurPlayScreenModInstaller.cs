@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -65,7 +66,7 @@ public sealed class CurPlayScreenModInstaller
 
             try
             {
-                BuildModArchive(temporary, patched);
+                BuildModArchive(temporary, patchedScripts);
                 if (File.Exists(target))
                 {
                     var backup = target + ".backup-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
