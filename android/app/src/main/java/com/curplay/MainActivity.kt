@@ -16,12 +16,6 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import androidx.media3.common.AudioAttributes as MediaAudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -90,7 +84,8 @@ private data class RadioStation(val name: String, val country: String, val strea
 class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var radioPlayer: ExoPlayer? = null
+    private var radioPlayer: MediaController? = null
+    private var radioControllerFuture: ListenableFuture<MediaController>? = null
     private var radioStatus by mutableStateOf("Вставьте ссылку на интернет-поток")
     private var radioIsPlaying by mutableStateOf(false)
     private var radioStations by mutableStateOf<List<RadioStation>>(emptyList())
@@ -152,28 +147,13 @@ class MainActivity : ComponentActivity() {
             radioStatus = "Укажите корректную ссылку http:// или https://"
             return
         }
+        currentRadioStation = stationName
+        val player = radioPlayer
+        if (player == null) {
+            radioStatus = "Радиосервис запускается. Повторите выбор станции через секунду."
+            return
+        }
         runCatching {
-            currentRadioStation = stationName
-            val player = radioPlayer ?: ExoPlayer.Builder(this).build().also { created ->
-                created.setAudioAttributes(
-                    MediaAudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
-                )
-                created.addListener(object : Player.Listener {
-                    override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        radioIsPlaying = isPlaying
-                        if (isPlaying) radioStatus = "Эфир воспроизводится"
-                    }
-                    override fun onPlaybackStateChanged(state: Int) {
-                        if (state == Player.STATE_BUFFERING) radioStatus = "Подключение к потоку…"
-                    }
-                    override fun onPlayerError(error: PlaybackException) {
-                        radioIsPlaying = false
-                        radioStatus = "Не удалось открыть поток. Проверьте ссылку и подключение."
-                    }
-                })
-                radioPlayer = created
-            }
             radioStatus = "Подключение к потоку…"
             player.setMediaItem(MediaItem.fromUri(uri))
             player.prepare()
@@ -185,6 +165,34 @@ class MainActivity : ComponentActivity() {
         radioPlayer?.pause()
         radioIsPlaying = false
         radioStatus = "Воспроизведение остановлено"
+    }
+
+    private fun connectRadioService() {
+        val token = SessionToken(this, ComponentName(this, RadioPlaybackService::class.java))
+        val future = MediaController.Builder(this, token).buildAsync()
+        radioControllerFuture = future
+        future.addListener({
+            runCatching {
+                val controller = future.get()
+                radioPlayer = controller
+                controller.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        radioIsPlaying = isPlaying
+                        if (isPlaying) radioStatus = "Эфир воспроизводится"
+                    }
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_BUFFERING) radioStatus = "Подключение к потоку…"
+                    }
+                    override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                        radioIsPlaying = false
+                        radioStatus = "Не удалось открыть поток. Проверьте ссылку и подключение."
+                    }
+                })
+                radioIsPlaying = controller.isPlaying
+            }.onFailure {
+                radioStatus = "Не удалось подключить фоновый радиосервис"
+            }
+        }, { command -> mainHandler.post(command) })
     }
     private val mediaManager by lazy { getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager }
     private var activeController: MediaController? = null
@@ -273,7 +281,7 @@ class MainActivity : ComponentActivity() {
         super.onStop()
     }
     override fun onDestroy() {
-        radioPlayer?.release()
+        radioControllerFuture?.let { MediaController.releaseFuture(it) }
         radioPlayer = null
         radioExecutor.shutdownNow()
         super.onDestroy()
@@ -283,6 +291,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(11, 17, 25)
         window.navigationBarColor = android.graphics.Color.rgb(11, 17, 25)
+        connectRadioService()
         searchRadioStations("")
         setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess, radioStatus, radioIsPlaying, radioStations, radioLoading, radioSearch, currentRadioStation, ::searchRadioStations, ::playRadio, ::stopRadio) }
     }
