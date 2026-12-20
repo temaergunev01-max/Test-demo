@@ -1,13 +1,13 @@
 <Window x:Class="CurPlay.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Настройки CurPlay" Width="700" Height="520"
-        MinWidth="620" MinHeight="460" WindowStartupLocation="CenterOwner"
+        Title="Настройки CurPlay" Width="760" Height="650"
+        MinWidth="680" MinHeight="580" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BackgroundBrush}" FontFamily="Segoe UI" ResizeMode="CanResize">
   <Grid Margin="28">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
     </Grid.RowDefinitions>
     <StackPanel Grid.Row="0">
       <TextBlock Text="Настройки CurPlay" FontSize="26" FontWeight="SemiBold" Foreground="White"/>
@@ -35,11 +35,29 @@
         <CheckBox x:Name="FullscreenCheckBox" Content="Полноэкранный режим (под экран мультимедиа)" Foreground="White" VerticalAlignment="Center" Margin="0,8,0,0"/>
       </StackPanel>
     </Grid>
-    <StackPanel Grid.Row="5" Margin="0,15,0,0">
+    <Grid Grid.Row="5" Margin="0,18,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,12,0">
+        <TextBlock Text="СКИН МАГНИТОЛЫ В ГРУЗОВИКЕ" Foreground="{DynamicResource MutedBrush}" FontSize="11" FontWeight="Bold" Margin="0,0,0,7"/>
+        <ComboBox x:Name="RadioSkinComboBox" Height="40" Background="#142333" Foreground="White">
+          <ComboBoxItem Content="Modern — современный экран" Tag="Modern"/>
+          <ComboBoxItem Content="Classic — классическая магнитола" Tag="Classic"/>
+          <ComboBoxItem Content="Minimal — минимализм" Tag="Minimal"/>
+        </ComboBox>
+      </StackPanel>
+      <Border Grid.Column="1" Background="#101C29" BorderBrush="#38516A" BorderThickness="1" CornerRadius="12" Padding="12">
+        <StackPanel>
+          <TextBlock Text="ПРЕДПРОСМОТР" Foreground="{DynamicResource MutedBrush}" FontSize="9" FontWeight="Bold"/>
+          <TextBlock x:Name="RadioSkinPreviewTitle" Text="CURPLAY  /  MEDIA" Foreground="{DynamicResource AccentBrush}" FontSize="13" FontWeight="Bold" Margin="0,7,0,3"/>
+          <TextBlock x:Name="RadioSkinPreviewSubtitle" Text="♫  Музыка · Радио · Навигация" Foreground="White" FontSize="11"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+    <StackPanel Grid.Row="6" Margin="0,15,0,0">
       <TextBlock Text="Размер интерфейса автоматически подстраивается под размеры окна. Полноэкранный режим занимает весь выбранный монитор." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
-      <TextBlock Text="Для отображения CurPlay на штатном экране внутри ETS2 потребуется отдельный игровой мод и телеметрический мост. Эти компоненты находятся в разработке." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,10,0,0"/>
+      <TextBlock Text="Скин задаёт оформление экрана CurPlay, который будет передаваться на дисплей кабины через игровой графический плагин. Совместимость с ETS2 1.43 ещё предстоит проверить в игре." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,10,0,0"/>
     </StackPanel>
-    <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right">
+    <StackPanel Grid.Row="7" Orientation="Horizontal" HorizontalAlignment="Right">
       <Button Content="Закрыть" Click="Close_Click" Background="#26394C" Margin="0,0,9,0"/>
       <Button Content="Сохранить" Click="Save_Click" Background="{DynamicResource AccentBrush}" Foreground="#092019" FontWeight="SemiBold" MinWidth="120"/>
     </StackPanel>
