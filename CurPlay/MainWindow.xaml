@@ -35,6 +35,50 @@
 <Border Background="{DynamicResource PanelBrush}" CornerRadius="16" Padding="18"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="СЕЙЧАС ИГРАЕТ" Foreground="{DynamicResource MutedBrush}" FontSize="10" FontWeight="Bold"/><TextBlock Text="Локальный плеер без подписки" Foreground="White" FontSize="16" FontWeight="SemiBold" Margin="0,7,0,3"/><TextBlock Text="Выбирай свои MP3 и другие аудиофайлы. Онлайн-радио остаётся доступным отдельно." Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap"/></StackPanel><StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"><Button Content="|◀" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶" Width="42" Margin="0,0,7,0" IsEnabled="False"/><Button Content="▶|" Width="42" IsEnabled="False"/></StackPanel></Grid></Border>
 <TextBlock Text="Это стартовый интерфейс. Подключение игровых данных ETS2, веб-сервисов и управления плеером будет добавляться отдельными этапами." Foreground="{DynamicResource MutedBrush}" FontSize="10" TextWrapping="Wrap" Margin="2,16,2,0"/>
 </StackPanel></ScrollViewer>
+<Grid x:Name="MapPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
+ <Grid Margin="28"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,18"><TextBlock Text="Карта Euro Truck Simulator 2" FontSize="26" FontWeight="SemiBold" Foreground="White"/><TextBlock Text="Игровая карта и положение грузовика" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/></StackPanel>
+  <Border Grid.Row="1" Background="#111D29" CornerRadius="18" ClipToBounds="True">
+   <Grid><Canvas>
+    <Path Data="M-50,110 C150,10 250,250 450,120 S760,30 1050,180" Stroke="#3A566A" StrokeThickness="18" />
+    <Path Data="M-50,110 C150,10 250,250 450,120 S760,30 1050,180" Stroke="#A9B8C5" StrokeThickness="2" StrokeDashArray="5,5"/>
+    <Path Data="M90,-40 C170,120 230,170 330,370 M500,-30 C430,100 550,210 620,400 M820,-20 C760,120 840,230 950,390" Stroke="#29465A" StrokeThickness="12"/>
+    <Path Data="M90,-40 C170,120 230,170 330,370 M500,-30 C430,100 550,210 620,400 M820,-20 C760,120 840,230 950,390" Stroke="#6D8292" StrokeThickness="1.5" StrokeDashArray="4,5"/>
+   </Canvas><Border Background="#D916202B" CornerRadius="14" Padding="18" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440"><StackPanel><TextBlock Text="ТЕЛЕМЕТРИЯ ETS2 НЕ ПОДКЛЮЧЕНА" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="12" TextAlignment="Center"/><TextBlock Text="Здесь будет настоящая карта игры, маркер грузовика и маршрут. Сейчас показана только схема интерфейса — она не отражает дороги ETS2." Foreground="White" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock Text="Следующий этап: совместимый telemetry-плагин для ETS2 1.43 и привязка игровых координат к данным карты." Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" Margin="0,9,0,0"/></StackPanel></Border></Grid>
+  </Border>
+ </Grid>
+</Grid>
+<Grid x:Name="RadioPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
+ <Grid Margin="30"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,20"><TextBlock Text="Онлайн-радио" FontSize="26" FontWeight="SemiBold" Foreground="White"/><TextBlock Text="Собственный экран радио CurPlay" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/></StackPanel>
+  <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" CornerRadius="18" Padding="24" MaxWidth="650" HorizontalAlignment="Left">
+   <StackPanel><Border Width="130" Height="130" Background="#263D50" CornerRadius="18" HorizontalAlignment="Left"><TextBlock Text="◉" FontSize="64" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+    <TextBlock Text="Сетевая радиостанция" Foreground="White" FontSize="20" FontWeight="SemiBold" Margin="0,18,0,5"/>
+    <TextBlock Text="Вставь прямую ссылку на аудиопоток станции (MP3/AAC). Радио воспроизводится внутри CurPlay, без открытия сайта." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,14"/>
+    <TextBox x:Name="RadioStreamAddress" Text="https://" Height="42" Padding="12" Background="#142333" Foreground="White" BorderBrush="#38516A" VerticalContentAlignment="Center"/>
+    <StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="▶ Слушать" Click="RadioPlay_Click" Margin="0,0,8,0"/><Button Content="■ Стоп" Click="RadioStop_Click" Background="#26394C"/></StackPanel>
+    <TextBlock x:Name="RadioStatusText" Text="Ожидает ссылку на радиопоток." Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,14,0,0"/>
+   </StackPanel>
+  </Border>
+  <MediaElement x:Name="RadioPlayer" LoadedBehavior="Manual" UnloadedBehavior="Stop" Visibility="Collapsed" MediaFailed="RadioPlayer_MediaFailed"/>
+ </Grid>
+</Grid>
+<Grid x:Name="VideoPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
+ <Grid Margin="30"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,20"><TextBlock Text="VK Видео" FontSize="26" FontWeight="SemiBold" Foreground="White"/><TextBlock Text="Отдельный раздел CurPlay" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/></StackPanel>
+  <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" CornerRadius="18" Padding="28" MaxWidth="650" HorizontalAlignment="Left">
+   <StackPanel VerticalAlignment="Center"><TextBlock Text="▶" FontSize="70" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Видео и трансляции" Foreground="White" FontSize="22" FontWeight="SemiBold" Margin="0,14,0,6"/><TextBlock Text="Экран CurPlay готов. Для входа в аккаунт и воспроизведения VK использует собственный защищённый веб-плеер; он будет подключён отдельным окном, а не общей страницей браузера." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,18"/><Button Content="Открыть VK Видео" Click="OpenVkVideo_Click" HorizontalAlignment="Left"/></StackPanel>
+  </Border>
+ </Grid>
+</Grid>
+<Grid x:Name="WeatherPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
+ <Grid Margin="30"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,20"><TextBlock Text="Погода" FontSize="26" FontWeight="SemiBold" Foreground="White"/><TextBlock Text="Погодная панель CurPlay" Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0"/></StackPanel>
+  <Border Grid.Row="1" Background="{DynamicResource PanelBrush}" CornerRadius="18" Padding="28" MaxWidth="650" HorizontalAlignment="Left">
+   <StackPanel><TextBlock Text="ПРОГНОЗ ПО МАРШРУТУ" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Bold"/><TextBlock Text="Источник погоды ещё не подключён" Foreground="White" FontSize="21" FontWeight="SemiBold" Margin="0,12,0,6"/><TextBlock Text="На этом экране будет текущая температура, осадки, ветер и прогноз по городам маршрута. Данные появятся после подключения погодного API и телеметрии ETS2." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/></StackPanel>
+  </Border>
+ </Grid>
+</Grid>
 <Grid x:Name="BrowserPage" Visibility="Collapsed" Background="{DynamicResource BackgroundBrush}">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border x:Name="BrowserToolbar" Grid.Row="0" Background="{DynamicResource SidebarBrush}" Padding="12">

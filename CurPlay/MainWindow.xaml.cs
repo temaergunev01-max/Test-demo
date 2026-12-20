@@ -49,52 +49,32 @@ public partial class MainWindow : Window
 
     private void ShowPage(string page)
     {
-        if (page == "Настройки")
-        {
-            OpenSettings();
-            return;
-        }
-
-        if (page == "MusiMuX")
-        {
-            LaunchMusiMuX();
-            return;
-        }
+        if (page == "Настройки") { OpenSettings(); return; }
+        if (page == "MusiMuX") { LaunchMusiMuX(); return; }
 
         PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
         PageSubtitle.Text = page switch
         {
             "Главная" => "Мультимедиа-панель для твоего грузовика",
-            "Карты" => "Яндекс Карты — навигация и маршруты",
+            "Карты" => "Игровая карта ETS2 и навигация",
             "Музыка" => "Локальный плеер — музыка без подписки",
-            "MusiMuX" => "Онлайн-музыка в отдельном приложении MusiMuX",
-            "Радио" => "Онлайн-радиостанции",
-            "VK Видео" => "VK Видео — ролики и трансляции",
+            "Радио" => "Онлайн-радио внутри CurPlay",
+            "VK Видео" => "Отдельный раздел VK Видео",
             "Браузер" => "Интернет-браузер CurPlay",
-            "Погода" => "Прогноз погоды",
+            "Погода" => "Погодная панель CurPlay",
             _ => "Мультимедиа-панель CurPlay"
         };
 
-        if (page == "Музыка")
-        {
-            HomePage.Visibility = Visibility.Collapsed;
-            BrowserPage.Visibility = Visibility.Collapsed;
-            PlayerPage.Visibility = Visibility.Visible;
-            return;
-        }
+        HomePage.Visibility = page == "Главная" ? Visibility.Visible : Visibility.Collapsed;
+        PlayerPage.Visibility = page == "Музыка" ? Visibility.Visible : Visibility.Collapsed;
+        MapPage.Visibility = page == "Карты" ? Visibility.Visible : Visibility.Collapsed;
+        RadioPage.Visibility = page == "Радио" ? Visibility.Visible : Visibility.Collapsed;
+        VideoPage.Visibility = page == "VK Видео" ? Visibility.Visible : Visibility.Collapsed;
+        WeatherPage.Visibility = page == "Погода" ? Visibility.Visible : Visibility.Collapsed;
+        BrowserPage.Visibility = page == "Браузер" ? Visibility.Visible : Visibility.Collapsed;
 
-        PlayerPage.Visibility = Visibility.Collapsed;
-        if (page == "Главная")
-        {
-            BrowserPage.Visibility = Visibility.Collapsed;
-            HomePage.Visibility = Visibility.Visible;
-            return;
-        }
-
-        HomePage.Visibility = Visibility.Collapsed;
-        BrowserPage.Visibility = Visibility.Visible;
-
-        _ = NavigateToPageAsync(page);
+        if (page == "Браузер")
+            _ = NavigateToPageAsync(page);
     }
 
     private static string GetPageUrl(string page) => page switch
@@ -220,6 +200,53 @@ public partial class MainWindow : Window
             EmbeddedBrowser.CoreWebView2.Reload();
     }
 
+
+    private void RadioPlay_Click(object sender, RoutedEventArgs e)
+    {
+        var address = RadioStreamAddress.Text.Trim();
+        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            RadioStatusText.Text = "Укажи корректную прямую HTTP(S)-ссылку на аудиопоток.";
+            return;
+        }
+
+        try
+        {
+            RadioPlayer.Stop();
+            RadioPlayer.Source = uri;
+            RadioPlayer.Play();
+            RadioStatusText.Text = "Подключаемся к радиостанции...";
+        }
+        catch (Exception ex)
+        {
+            RadioStatusText.Text = "Не удалось запустить поток: " + ex.Message;
+        }
+    }
+
+    private void RadioStop_Click(object sender, RoutedEventArgs e)
+    {
+        RadioPlayer.Stop();
+        RadioStatusText.Text = "Воспроизведение остановлено.";
+    }
+
+    private void RadioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        RadioStatusText.Text = "Поток не поддерживается или недоступен. Проверь прямую ссылку станции.";
+    }
+
+    private void OpenVkVideo_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("https://vkvideo.ru") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось открыть VK Видео: " + ex.Message, "CurPlay",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
 
     private void LaunchMusiMuX()
     {
