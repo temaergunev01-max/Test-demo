@@ -44,7 +44,17 @@
     <Path Data="M-50,110 C150,10 250,250 450,120 S760,30 1050,180" Stroke="#A9B8C5" StrokeThickness="2" StrokeDashArray="5,5"/>
     <Path Data="M90,-40 C170,120 230,170 330,370 M500,-30 C430,100 550,210 620,400 M820,-20 C760,120 840,230 950,390" Stroke="#29465A" StrokeThickness="12"/>
     <Path Data="M90,-40 C170,120 230,170 330,370 M500,-30 C430,100 550,210 620,400 M820,-20 C760,120 840,230 950,390" Stroke="#6D8292" StrokeThickness="1.5" StrokeDashArray="4,5"/>
-   </Canvas><Border Background="#D916202B" CornerRadius="14" Padding="18" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440"><StackPanel><TextBlock Text="ТЕЛЕМЕТРИЯ ETS2 НЕ ПОДКЛЮЧЕНА" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="12" TextAlignment="Center"/><TextBlock Text="Здесь будет настоящая карта игры, маркер грузовика и маршрут. Сейчас показана только схема интерфейса — она не отражает дороги ETS2." Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/><TextBlock Text="Следующий этап: совместимый telemetry-плагин для ETS2 1.43 и привязка игровых координат к данным карты." Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" Margin="0,9,0,0"/></StackPanel></Border></Grid>
+   </Canvas><Border Background="#D916202B" CornerRadius="14" Padding="18" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="540"><StackPanel>
+    <TextBlock x:Name="TelemetryConnectionText" Text="ОЖИДАНИЕ ТЕЛЕМЕТРИИ SCS" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="12" TextAlignment="Center"/>
+    <UniformGrid Columns="4" Margin="0,16,0,12">
+     <StackPanel><TextBlock Text="СКОРОСТЬ" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/><TextBlock x:Name="TelemetrySpeedText" Text="—" Foreground="{DynamicResource TextBrush}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="км/ч" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/></StackPanel>
+     <StackPanel><TextBlock Text="ОБОРОТЫ" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/><TextBlock x:Name="TelemetryRpmText" Text="—" Foreground="{DynamicResource TextBrush}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/><TextBlock Text="об/мин" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/></StackPanel>
+     <StackPanel><TextBlock Text="ПЕРЕДАЧА" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/><TextBlock x:Name="TelemetryGearText" Text="—" Foreground="{DynamicResource TextBrush}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/></StackPanel>
+     <StackPanel><TextBlock Text="ТОПЛИВО" Foreground="{DynamicResource MutedBrush}" FontSize="9" HorizontalAlignment="Center"/><TextBlock x:Name="TelemetryFuelText" Text="—" Foreground="{DynamicResource TextBrush}" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center"/></StackPanel>
+    </UniformGrid>
+    <TextBlock x:Name="TelemetryRouteText" Text="Для получения данных установи SCS Telemetry SDK-плагин в папку игры." Foreground="{DynamicResource MutedBrush}" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
+    <TextBlock Text="Это реальные поля телеметрии игры, не имитация. Отображение карты дорог будет отдельным этапом." Foreground="{DynamicResource MutedBrush}" FontSize="10" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0"/>
+   </StackPanel></Border></Grid>
   </Border>
  </Grid>
 </Grid>

@@ -20,6 +20,7 @@ public partial class MainWindow : Window
 {
     private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Ets2TelemetryService _telemetryService = new();
     private readonly DispatcherTimer _playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
@@ -43,14 +44,24 @@ public partial class MainWindow : Window
         InitializeComponent();
         LoadAppearanceAndMusic();
         InitializeRadioStations();
-        _gameStatusTimer.Tick += (_, _) => RefreshGameStatus();
+        _gameStatusTimer.Tick += (_, _) =>
+        {
+            RefreshGameStatus();
+            RefreshTelemetry();
+        };
         _playbackTimer.Tick += (_, _) => UpdatePlaybackProgress();
         Loaded += async (_, _) =>
         {
             RefreshGameStatus();
             await LoadRadioCatalogAsync();
         };
-        Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); RadioPlayer.Stop(); };
+        Closed += (_, _) =>
+        {
+            _gameStatusTimer.Stop();
+            _playbackTimer.Stop();
+            RadioPlayer.Stop();
+            _telemetryService.Dispose();
+        };
         _gameStatusTimer.Start();
     }
 
@@ -753,6 +764,37 @@ public partial class MainWindow : Window
             GameStatusText.Foreground = System.Windows.Media.Brushes.Orange;
             GamePathStatusText.Text = "Открой настройки и укажи корневую папку ETS2.";
         }
+    }
+
+    private void RefreshTelemetry()
+    {
+        if (!_telemetryService.TryRead(out var data) || data is null)
+        {
+            if (TelemetryConnectionText is not null)
+                TelemetryConnectionText.Text = "ОЖИДАНИЕ ТЕЛЕМЕТРИИ SCS";
+            if (TelemetrySpeedText is not null) TelemetrySpeedText.Text = "—";
+            if (TelemetryRpmText is not null) TelemetryRpmText.Text = "—";
+            if (TelemetryGearText is not null) TelemetryGearText.Text = "—";
+            if (TelemetryFuelText is not null) TelemetryFuelText.Text = "—";
+            if (TelemetryRouteText is not null)
+                TelemetryRouteText.Text = "Для получения данных установи SCS Telemetry SDK-плагин в папку игры.";
+            return;
+        }
+
+        TelemetryConnectionText.Text = data.IsPaused ? "ИГРА НА ПАУЗЕ" : "ТЕЛЕМЕТРИЯ ПОДКЛЮЧЕНА";
+        TelemetrySpeedText.Text = $"{Math.Max(0, data.SpeedKmh):0}";
+        TelemetryRpmText.Text = $"{Math.Max(0, data.Rpm):0}";
+        TelemetryGearText.Text = data.Gear switch
+        {
+            -1 => "R",
+            0 => "N",
+            > 0 => data.Gear.ToString(),
+            _ => "—"
+        };
+        TelemetryFuelText.Text = $"{Math.Max(0, data.FuelLitres):0} л";
+        TelemetryRouteText.Text = data.NavigationDistanceKm > 0
+            ? $"До точки навигации: {data.NavigationDistanceKm:0.0} км  •  Лимит: {data.SpeedLimitKmh:0} км/ч"
+            : $"Координаты игры: X {data.PositionX:0}, Z {data.PositionZ:0}";
     }
 
     private void LaunchGame_Click(object sender, RoutedEventArgs e)

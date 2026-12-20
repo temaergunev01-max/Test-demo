@@ -1,0 +1,101 @@
+using System;
+using System.IO.MemoryMappedFiles;
+
+namespace CurPlay.Services;
+
+public sealed class Ets2TelemetryService : IDisposable
+{
+    private const string MapName = "Local\\SCSTelemetry";
+    private const int MapSize = 32 * 1024;
+    private MemoryMappedFile? _map;
+    private MemoryMappedViewAccessor? _view;
+    private readonly byte[] _buffer = new byte[MapSize];
+
+    public bool TryRead(out Ets2TelemetrySnapshot? snapshot)
+    {
+        snapshot = null;
+        try
+        {
+            EnsureConnected();
+            if (_view is null) return false;
+
+            _view.ReadArray(0, _buffer, 0, _buffer.Length);
+            if (_buffer[0] == 0) return false;
+
+            var timestamp = BitConverter.ToUInt64(_buffer, 8);
+            if (timestamp == 0) return false;
+
+            snapshot = new Ets2TelemetrySnapshot
+            {
+                IsPaused = _buffer[4] != 0,
+                SpeedKmh = ReadFloat(1752) * 3.6f,
+                Rpm = ReadFloat(1756),
+                FuelLitres = ReadFloat(1804),
+                NavigationDistanceKm = ReadFloat(1864),
+                SpeedLimitKmh = ReadFloat(1872) * 3.6f,
+                Gear = BitConverter.ToInt32(_buffer, 704),
+                PositionX = ReadDouble(2300),
+                PositionZ = ReadDouble(2316)
+            };
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            Disconnect();
+            return false;
+        }
+        catch (WaitHandleCannotBeOpenedException)
+        {
+            Disconnect();
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            Disconnect();
+            return false;
+        }
+        catch (IOException)
+        {
+            Disconnect();
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            Disconnect();
+            return false;
+        }
+    }
+
+    private float ReadFloat(int offset) => BitConverter.ToSingle(_buffer, offset);
+    private double ReadDouble(int offset) => BitConverter.ToDouble(_buffer, offset);
+
+    private void EnsureConnected()
+    {
+        if (_view is not null) return;
+        _map = MemoryMappedFile.OpenExisting(MapName, MemoryMappedFileRights.Read);
+        _view = _map.CreateViewAccessor(0, MapSize, MemoryMappedFileAccess.Read);
+    }
+
+    private void Disconnect()
+    {
+        _view?.Dispose();
+        _map?.Dispose();
+        _view = null;
+        _map = null;
+    }
+
+    public void Dispose() => Disconnect();
+}
+
+public sealed class Ets2TelemetrySnapshot
+{
+    public bool IsPaused { get; init; }
+    public float SpeedKmh { get; init; }
+    public float Rpm { get; init; }
+    public float FuelLitres { get; init; }
+    public float NavigationDistanceKm { get; init; }
+    public float SpeedLimitKmh { get; init; }
+    public int Gear { get; init; }
+    public double PositionX { get; init; }
+    public double PositionZ { get; init; }
+}
