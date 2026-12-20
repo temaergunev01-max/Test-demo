@@ -105,6 +105,28 @@ jobs:
           if (-not (Test-Path -LiteralPath (Join-Path $target "LICENSE-SCS-Telemetry.txt"))) { throw "Telemetry license is missing from publish assets." }
           Get-ChildItem -Path $target -Recurse | Select-Object FullName, Length
 
+      - name: Copy and verify LibVLC native runtime
+        shell: pwsh
+        run: |
+          $packageRoot = Join-Path $env:USERPROFILE ".nuget/packages/videolan.libvlc.windows/3.0.24"
+          if (-not (Test-Path -LiteralPath $packageRoot)) { throw "VideoLAN.LibVLC.Windows NuGet package was not restored: $packageRoot" }
+          $nativeDll = Get-ChildItem -Path $packageRoot -Filter "libvlc.dll" -Recurse |
+            Where-Object { $_.FullName -match "[\\/]win7-x64[\\/]native[\\/]libvlc\.dll$" } |
+            Select-Object -First 1
+          if (-not $nativeDll) { throw "Could not locate x64 libvlc.dll in the VideoLAN NuGet package." }
+          $nativeDir = $nativeDll.Directory.FullName
+          $runtimeDir = "artifacts/CurPlay-win-x64/libvlc/win-x64"
+          New-Item -ItemType Directory -Force -Path $runtimeDir | Out-Null
+          Copy-Item -Path (Join-Path $nativeDir "*") -Destination $runtimeDir -Recurse -Force
+          foreach ($required in @("libvlc.dll", "libvlccore.dll")) {
+            $file = Join-Path $runtimeDir $required
+            if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "LibVLC runtime is missing $required" }
+            $bytes = [IO.File]::ReadAllBytes($file)
+            if ($bytes.Length -lt 4096 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Invalid LibVLC native binary: $file" }
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $runtimeDir "plugins") -PathType Container)) { throw "LibVLC plugins folder is missing." }
+          Get-ChildItem -Path $runtimeDir -Recurse | Select-Object FullName, Length
+
       - name: Package application
         shell: pwsh
         run: |
@@ -116,7 +138,7 @@ jobs:
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "CurPlay-win-x64.zip"))
           try {
             $entries = $archive.Entries.FullName
-            foreach ($requiredPath in @("Assets/Telemetry/win-x64/scs-telemetry.dll", "Assets/Telemetry/win-x86/scs-telemetry.dll")) {
+            foreach ($requiredPath in @("Assets/Telemetry/win-x64/scs-telemetry.dll", "Assets/Telemetry/win-x86/scs-telemetry.dll", "libvlc/win-x64/libvlc.dll", "libvlc/win-x64/libvlccore.dll")) {
               if ($entries -notcontains $requiredPath) { throw "Final ZIP is missing $requiredPath" }
             }
           } finally { $archive.Dispose() }
