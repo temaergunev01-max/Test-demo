@@ -84,15 +84,48 @@ jobs:
       - name: Publish self-contained Windows x64 application
         run: dotnet publish CurPlay/CurPlay.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output artifacts/CurPlay-win-x64
 
+      - name: Copy and verify telemetry assets in published application
+        shell: pwsh
+        run: |
+          $publish = "artifacts/CurPlay-win-x64"
+          $source = "CurPlay/Assets/Telemetry"
+          $target = Join-Path $publish "Assets/Telemetry"
+          $required = @(
+            @{ Source = (Join-Path $source "win-x64/scs-telemetry.dll"); Target = (Join-Path $target "win-x64/scs-telemetry.dll") },
+            @{ Source = (Join-Path $source "win-x86/scs-telemetry.dll"); Target = (Join-Path $target "win-x86/scs-telemetry.dll") }
+          )
+          foreach ($item in $required) {
+            if (-not (Test-Path -LiteralPath $item.Source -PathType Leaf)) { throw "Missing built telemetry plugin: $($item.Source)" }
+            $bytes = [IO.File]::ReadAllBytes($item.Source)
+            if ($bytes.Length -lt 4096 -or $bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Telemetry plugin is empty or not a valid Windows DLL: $($item.Source)" }
+            New-Item -ItemType Directory -Force -Path (Split-Path $item.Target) | Out-Null
+            Copy-Item -LiteralPath $item.Source -Destination $item.Target -Force
+            if ((Get-FileHash $item.Source -Algorithm SHA256).Hash -ne (Get-FileHash $item.Target -Algorithm SHA256).Hash) { throw "Telemetry plugin copy verification failed: $($item.Target)" }
+          }
+          if (-not (Test-Path -LiteralPath (Join-Path $target "LICENSE-SCS-Telemetry.txt"))) { throw "Telemetry license is missing from publish assets." }
+          Get-ChildItem -Path $target -Recurse | Select-Object FullName, Length
+
       - name: Package application
         shell: pwsh
-        run: Compress-Archive -Path "artifacts/CurPlay-win-x64/*" -DestinationPath "CurPlay-win-x64.zip" -Force
+        run: |
+          $publish = "artifacts/CurPlay-win-x64"
+          $x64 = Join-Path $publish "Assets/Telemetry/win-x64/scs-telemetry.dll"
+          $x86 = Join-Path $publish "Assets/Telemetry/win-x86/scs-telemetry.dll"
+          if (-not (Test-Path $x64) -or -not (Test-Path $x86)) { throw "The final application package is missing one or more telemetry DLLs." }
+          Compress-Archive -Path "$publish/*" -DestinationPath "CurPlay-win-x64.zip" -Force
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "CurPlay-win-x64.zip"))
+          try {
+            $entries = $archive.Entries.FullName
+            foreach ($requiredPath in @("Assets/Telemetry/win-x64/scs-telemetry.dll", "Assets/Telemetry/win-x86/scs-telemetry.dll")) {
+              if ($entries -notcontains $requiredPath) { throw "Final ZIP is missing $requiredPath" }
+            }
+          } finally { $archive.Dispose() }
 
       - name: Upload downloadable application
         uses: actions/upload-artifact@v4
         with:
           name: CurPlay-Windows-x64
-          path: CurPlay-win-x64.zip
+          path: artifacts/CurPlay-win-x64/
           if-no-files-found: error
           retention-days: 30
 
