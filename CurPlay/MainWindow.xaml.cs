@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly List<MusicTrack> _musicTracks = [];
     private int _currentTrackIndex = -1;
     private readonly List<RadioStation> _radioStations = new();
+    private bool _showRadioFavorites;
 
     public MainWindow()
     {
@@ -82,7 +83,10 @@ public partial class MainWindow : Window
         if (page == "Браузер")
             _ = NavigateToPageAsync(page);
         if (page == "Радио")
+        {
             RadioStationsList.SelectedIndex = -1;
+            RefreshRadioStations();
+        }
     }
 
     private static string GetPageUrl(string page) => page switch
@@ -231,21 +235,64 @@ public partial class MainWindow : Window
 
     private void InitializeRadioStations()
     {
+        var savedFavorites = _settingsService.Load().RadioFavoriteStations ?? new List<string>();
         _radioStations.AddRange(new[]
         {
-            new RadioStation("Радио Ваня", "https://icecast-radiovanya.cdnvideo.ru/radiovanya"),
-            new RadioStation("Русское Радио", "https://rusradio.hostingradio.ru/rusradio96.aacp"),
-            new RadioStation("DFM Дискач 90-х", "https://dfm-disc90.hostingradio.ru/disc9096.aacp"),
-            new RadioStation("Anon.FM", "https://icecast.anon.fm/radio"),
-            new RadioStation("DFM Russian Dance", "https://dfm-dfmrusdance.hostingradio.ru/dfmrusdance96.aacp")
+            new RadioStation("Радио Ваня", "Поп / хиты", "https://icecast-radiovanya.cdnvideo.ru/radiovanya"),
+            new RadioStation("Русское Радио", "Русская музыка", "https://rusradio.hostingradio.ru/rusradio96.aacp"),
+            new RadioStation("DFM Дискач 90-х", "Танцевальные хиты 90-х", "https://dfm-disc90.hostingradio.ru/disc9096.aacp"),
+            new RadioStation("Anon.FM", "Электронная музыка", "https://icecast.anon.fm/radio"),
+            new RadioStation("DFM Russian Dance", "Dance / EDM", "https://dfm-dfmrusdance.hostingradio.ru/dfmrusdance96.aacp")
         });
-        RadioStationsList.ItemsSource = _radioStations;
+        foreach (var station in _radioStations)
+            station.IsFavorite = savedFavorites.Contains(station.Name, StringComparer.OrdinalIgnoreCase);
+        RefreshRadioStations();
+    }
+
+    private void RefreshRadioStations()
+    {
+        if (RadioStationsList is null) return;
+        var search = RadioSearchBox?.Text?.Trim() ?? string.Empty;
+        var filtered = _radioStations.Where(station =>
+            (!_showRadioFavorites || station.IsFavorite)
+            && (string.IsNullOrWhiteSpace(search)
+                || station.Name.Contains(search, StringComparison.OrdinalIgnoreCase)
+                || station.Genre.Contains(search, StringComparison.OrdinalIgnoreCase))).ToList();
+        RadioStationsList.ItemsSource = filtered;
+        RadioFavoritesButton.Content = _showRadioFavorites ? "★  Показать все станции" : "☆  Только избранное";
+    }
+
+    private void RadioSearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshRadioStations();
+
+    private void RadioFavorites_Click(object sender, RoutedEventArgs e)
+    {
+        _showRadioFavorites = !_showRadioFavorites;
+        RefreshRadioStations();
+    }
+
+    private void RadioFavorite_Click(object sender, RoutedEventArgs e)
+    {
+        if (RadioStationsList.SelectedItem is not RadioStation station)
+        {
+            RadioStatusText.Text = "Сначала выбери станцию.";
+            return;
+        }
+        station.IsFavorite = !station.IsFavorite;
+        var settings = _settingsService.Load();
+        settings.RadioFavoriteStations = _radioStations.Where(item => item.IsFavorite).Select(item => item.Name).ToList();
+        _settingsService.Save(settings);
+        RefreshRadioStations();
+        RadioStationsList.SelectedItem = station;
+        RadioStatusText.Text = station.IsFavorite ? "Станция добавлена в избранное." : "Станция удалена из избранного.";
     }
 
     private void RadioStationsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (RadioStationsList.SelectedItem is RadioStation station)
+        {
             RadioNowPlayingText.Text = station.Name;
+            RadioGenreText.Text = station.Genre;
+        }
     }
 
     private void RadioPlay_Click(object sender, RoutedEventArgs e)
@@ -261,6 +308,7 @@ public partial class MainWindow : Window
             RadioPlayer.Source = new Uri(station.StreamUrl);
             RadioPlayer.Play();
             RadioNowPlayingText.Text = station.Name;
+            RadioGenreText.Text = station.Genre;
             RadioStatusText.Text = "Подключаемся к эфиру...";
         }
         catch (Exception ex) { RadioStatusText.Text = "Не удалось запустить поток: " + ex.Message; }
@@ -290,8 +338,16 @@ public partial class MainWindow : Window
     private sealed class RadioStation
     {
         public string Name { get; }
+        public string Genre { get; }
         public string StreamUrl { get; }
-        public RadioStation(string name, string streamUrl) { Name = name; StreamUrl = streamUrl; }
+        public bool IsFavorite { get; set; }
+        public string FavoriteMark => IsFavorite ? "★" : string.Empty;
+        public RadioStation(string name, string genre, string streamUrl)
+        {
+            Name = name;
+            Genre = genre;
+            StreamUrl = streamUrl;
+        }
     }
 
     private void LoadAppearanceAndMusic()

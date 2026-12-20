@@ -7,4 +7,5 @@ public sealed class AppSettings
     public string Theme { get; set; } = "WestPlayDark";
     public bool FullscreenMode { get; set; }
     public List<string> MusicFiles { get; set; } = [];
+    public List<string> RadioFavoriteStations { get; set; } = [];
 }
