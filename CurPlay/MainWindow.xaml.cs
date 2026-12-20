@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Ets2TelemetryService _telemetryService = new();
     private readonly Ets2TelemetryInstaller _telemetryInstaller = new();
+    private readonly CurPlayScreenModInstaller _screenModInstaller = new();
     private readonly DispatcherTimer _playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
@@ -1011,6 +1012,40 @@ public partial class MainWindow : Window
             {
                 button.IsEnabled = true;
                 button.Content = "УСТАНОВИТЬ ТЕЛЕМЕТРИЮ";
+            }
+        }
+    }
+
+    private async void InstallScreenMod_Click(object sender, RoutedEventArgs e)
+    {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        if (string.IsNullOrWhiteSpace(gamePath))
+        {
+            MessageBox.Show("Сначала укажи корневую папку Euro Truck Simulator 2 в настройках CurPlay.",
+                "CurPlay", MessageBoxButton.OK, MessageBoxImage.Information);
+            OpenSettings();
+            return;
+        }
+
+        var button = sender as Button;
+        if (button is not null)
+        {
+            button.IsEnabled = false;
+            button.Content = "СОЗДАНИЕ МОДА...";
+        }
+
+        try
+        {
+            var result = await _screenModInstaller.InstallAsync(gamePath);
+            MessageBox.Show(result.Message, "CurPlay — экран грузовика",
+                MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = true;
+                button.Content = "УСТАНОВИТЬ МОД ЭКРАНА";
             }
         }
     }
