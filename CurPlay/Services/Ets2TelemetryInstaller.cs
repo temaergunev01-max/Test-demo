@@ -21,6 +21,7 @@ public sealed class Ets2TelemetryInstaller
         var architecture = File.Exists(x64Executable) ? "win-x64"
             : File.Exists(x86Executable) ? "win-x86"
             : null;
+        var gameBin = architecture == "win-x64" ? "win_x64" : "win_x86";
 
         if (architecture is null)
             return new(false, "Не найден исполняемый файл ETS2 в bin\\win_x64 или bin\\win_x86.");
