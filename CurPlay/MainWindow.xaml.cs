@@ -88,11 +88,23 @@ public partial class MainWindow : Window
         _gameStatusTimer.Start();
     }
 
+    private void SyncTruckScreenNowPlaying()
+    {
+        if (_truckScreenWindow is null) return;
+        _truckScreenWindow.UpdateNowPlaying(
+            NowPlayingTitle.Text,
+            NowPlayingSubtitle.Text,
+            PlayPauseButton.Content?.ToString() == "Ⅱ");
+    }
+
     private void OpenTruckScreen_Click(object sender, RoutedEventArgs e)
     {
         if (_truckScreenWindow is null)
         {
             _truckScreenWindow = new TruckScreenWindow();
+            _truckScreenWindow.PreviousTrackRequested += (_, _) => PreviousTrack_Click(this, new RoutedEventArgs());
+            _truckScreenWindow.PlayPauseRequested += (_, _) => PlayPause_Click(this, new RoutedEventArgs());
+            _truckScreenWindow.NextTrackRequested += (_, _) => NextTrack_Click(this, new RoutedEventArgs());
             _truckScreenWindow.Closed += (_, _) => _truckScreenWindow = null;
         }
 
@@ -102,6 +114,7 @@ public partial class MainWindow : Window
         if (_truckScreenWindow.WindowState == WindowState.Minimized)
             _truckScreenWindow.WindowState = WindowState.Normal;
 
+        SyncTruckScreenNowPlaying();
         _truckScreenWindow.Activate();
     }
 
@@ -696,6 +709,7 @@ public partial class MainWindow : Window
         RefreshPlaylist();
         NowPlayingTitle.Text = "Ничего не воспроизводится";
         NowPlayingSubtitle.Text = "Добавь аудиофайлы в плейлист";
+        SyncTruckScreenNowPlaying();
         AlbumArtwork.Source = null;
         AlbumArtwork.Visibility = Visibility.Collapsed;
         AlbumArtworkPlaceholder.Visibility = Visibility.Visible;
@@ -745,6 +759,7 @@ public partial class MainWindow : Window
             PlayPauseButton.Content = "Ⅱ";
         }
         else PlayPauseButton.Content = "▶";
+        SyncTruckScreenNowPlaying();
     }
 
     private void PlayPause_Click(object sender, RoutedEventArgs e)
@@ -762,6 +777,7 @@ public partial class MainWindow : Window
             AudioPlayer.Play();
             PlayPauseButton.Content = "Ⅱ";
         }
+        SyncTruckScreenNowPlaying();
     }
 
     private void PreviousTrack_Click(object sender, RoutedEventArgs e)
@@ -824,6 +840,7 @@ public partial class MainWindow : Window
         _playbackTimer.Stop();
         NowPlayingSubtitle.Text = "Не удалось открыть этот аудиофайл.";
         PlayPauseButton.Content = "▶";
+        SyncTruckScreenNowPlaying();
     }
 
     private sealed class MusicTrack
