@@ -4,6 +4,9 @@
 #include <Psapi.h>
 #include <scssdk_telemetry.h>
 #include <scssdk_telemetry_event.h>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
