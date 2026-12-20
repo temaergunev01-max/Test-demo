@@ -54,6 +54,7 @@
       </Border>
     </Grid>
     <StackPanel Grid.Row="6" Margin="0,15,0,0">
+      <Button Content="ОТКРЫТЬ ОКНО ЭКРАНА МАГНИТОЛЫ" Click="PreviewTruckScreen_Click" HorizontalAlignment="Left" MinWidth="280" Margin="0,0,0,12" Background="#1B4C43"/>
       <TextBlock Text="Размер интерфейса автоматически подстраивается под размеры окна. Полноэкранный режим занимает весь выбранный монитор." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
       <TextBlock Text="Скин задаёт оформление экрана CurPlay, который будет передаваться на дисплей кабины через игровой графический плагин. Совместимость с ETS2 1.43 ещё предстоит проверить в игре." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,10,0,0"/>
     </StackPanel>
