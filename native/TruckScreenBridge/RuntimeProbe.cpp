@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <vector>
 #include <utility>
+#include "D3D11ScreenRenderer.h"
 
 #pragma comment(lib, "Psapi.lib")
 
@@ -269,6 +270,11 @@ SCSAPI_VOID OnFrameStart(const scs_event_t, const void*, scs_context_t) {
 
     if (GetModuleHandleW(L"d3d11.dll") && GetModuleHandleW(L"dxgi.dll")) {
         CaptureRuntimeInventory();
+        if (curplay::renderer::InitializeScreenRenderer()) {
+            WriteLine("SCREEN_RENDERER initialized; awaiting the 1280x721 CurPlay screen texture.");
+        } else {
+            WriteLine("SCREEN_RENDERER initialization failed; no screen texture hook is active.");
+        }
         g_finished = true;
         return;
     }
@@ -281,6 +287,11 @@ SCSAPI_VOID OnFrameStart(const scs_event_t, const void*, scs_context_t) {
     }
 }
 } // namespace
+
+void CurPlayWriteLog(const char* line) noexcept {
+    if (!line) return;
+    try { WriteLine(line); } catch (...) {}
+}
 
 SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,
     const scs_telemetry_init_params_t* const params) {
@@ -297,6 +308,7 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,
 }
 
 SCSAPI_VOID scs_telemetry_shutdown(void) {
+    curplay::renderer::ShutdownScreenRenderer();
     g_finished = true;
     WriteLine("CurPlayScreenBridge shutdown.");
 }
