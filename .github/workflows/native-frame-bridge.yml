@@ -1,0 +1,27 @@
+name: Native truck-screen bridge
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - "native/TruckScreenBridge/**"
+      - ".github/workflows/native-frame-bridge.yml"
+  push:
+    branches: [ main ]
+    paths:
+      - "native/TruckScreenBridge/**"
+      - ".github/workflows/native-frame-bridge.yml"
+  workflow_dispatch:
+
+jobs:
+  build-native:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout CurPlay
+        uses: actions/checkout@v4
+      - name: Configure native bridge
+        run: cmake -S native/TruckScreenBridge -B build/TruckScreenBridge -G "Visual Studio 18 2026" -A x64
+      - name: Build native bridge
+        run: cmake --build build/TruckScreenBridge --config Release --parallel
+      - name: Test frame protocol
+        run: ctest --test-dir build/TruckScreenBridge -C Release --output-on-failure

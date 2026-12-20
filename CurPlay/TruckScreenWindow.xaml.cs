@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -11,6 +12,8 @@ public partial class TruckScreenWindow : Window
     private readonly Ets2TelemetryService _telemetry = new();
     private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly DispatcherTimer _frameTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private TruckScreenFramePublisher? _framePublisher;
     private string _currentSkin = string.Empty;
 
     public TruckScreenWindow()
@@ -18,9 +21,46 @@ public partial class TruckScreenWindow : Window
         InitializeComponent();
         RefreshSkin();
         _timer.Tick += (_, _) => RefreshTelemetry();
-        Loaded += (_, _) => RefreshTelemetry();
-        Closed += (_, _) => { _timer.Stop(); _telemetry.Dispose(); };
+        _frameTimer.Tick += PublishTruckScreenFrame;
+        Loaded += (_, _) =>
+        {
+            RefreshTelemetry();
+            StartFramePublishing();
+        };
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _frameTimer.Stop();
+            _framePublisher?.Dispose();
+            _telemetry.Dispose();
+        };
         _timer.Start();
+    }
+
+    private void StartFramePublishing()
+    {
+        try
+        {
+            _framePublisher ??= new TruckScreenFramePublisher();
+            _frameTimer.Start();
+            Debug.WriteLine("CurPlay truck-screen frame publisher started.");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("CurPlay truck-screen frame publisher could not start: " + ex);
+        }
+    }
+
+    private void PublishTruckScreenFrame(object? sender, EventArgs e)
+    {
+        try
+        {
+            _framePublisher?.Publish(ScreenRoot);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("CurPlay truck-screen frame publish failed: " + ex);
+        }
     }
 
     public void RefreshSkin()

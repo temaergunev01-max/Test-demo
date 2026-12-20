@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Ets2TelemetryService _telemetryService = new();
     private readonly Ets2TelemetryInstaller _telemetryInstaller = new();
+    private readonly CurPlayScreenModInstaller _screenModInstaller = new();
     private readonly DispatcherTimer _playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
@@ -73,6 +74,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             RefreshGameStatus();
+            EnsureTruckScreenPublisher();
             await LoadRadioCatalogAsync();
         };
         Closed += (_, _) =>
@@ -86,6 +88,34 @@ public partial class MainWindow : Window
             _telemetryService.Dispose();
         };
         _gameStatusTimer.Start();
+    }
+
+    private void EnsureTruckScreenPublisher()
+    {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        if (string.IsNullOrWhiteSpace(gamePath))
+            return;
+
+        var modPath = Path.Combine(gamePath, "mod", "curplay_screen.scs");
+        var telemetryPath = Ets2TelemetryService.FindPluginPath(gamePath);
+        var bridgePath = telemetryPath is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(telemetryPath)!, "CurPlayScreenBridge.dll");
+        if (!File.Exists(modPath) || bridgePath is null || !File.Exists(bridgePath))
+            return;
+
+        if (_truckScreenWindow is null)
+        {
+            _truckScreenWindow = new TruckScreenWindow();
+            _truckScreenWindow.Closed += (_, _) => _truckScreenWindow = null;
+        }
+
+        // Load the WPF visual tree and start its frame publisher without keeping a second window on the desktop.
+        if (!_truckScreenWindow.IsVisible)
+        {
+            _truckScreenWindow.Show();
+            _truckScreenWindow.Hide();
+        }
     }
 
     private void OpenTruckScreen_Click(object sender, RoutedEventArgs e)
@@ -313,93 +343,142 @@ public partial class MainWindow : Window
         RefreshRadioStations();
     }
 
-    private async Task LoadRadioCatalogAsync()
+    private static string RadioCatalogCachePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CurPlay", "radio-catalog.json");
+
+    private void LoadCachedRadioCatalog()
     {
-        if (_radioCatalogLoaded) return;
-        _radioCatalogLoaded = true;
-        RadioStatusText.Text = "Подключаемся к каталогу радиостанций...";
         try
         {
-            // Radio Browser recommends trying more than one API mirror.
-            // The all.api host is a DNS round-robin entry; de1 is a direct fallback.
-            var apiHosts = new[]
-            {
-                "https://all.api.radio-browser.info",
-                "https://de1.api.radio-browser.info"
-            };
-            var queries = new[]
-            {
-                "/json/stations/search?language=russian&limit=1000&order=clickcount&reverse=true&hidebroken=true",
-                "/json/stations/search?countrycode=RU&limit=1000&order=clickcount&reverse=true&hidebroken=true"
-            };
-
-            var allStations = new List<RadioBrowserStation>();
-            var failures = new List<string>();
-            foreach (var host in apiHosts)
-            {
-                foreach (var query in queries)
-                {
-                    try
-                    {
-                        using var response = await RadioHttpClient.GetAsync(host + query);
-                        response.EnsureSuccessStatusCode();
-                        await using var stream = await response.Content.ReadAsStreamAsync();
-                        var batch = await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
-                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                        if (batch is not null)
-                            allStations.AddRange(batch);
-                    }
-                    catch (Exception queryException)
-                    {
-                        failures.Add(new Uri(host).Host + ": " + queryException.GetType().Name
-                            + (string.IsNullOrWhiteSpace(queryException.Message) ? "" : " — " + queryException.Message));
-                        Debug.WriteLine("Radio Browser query failed: " + queryException);
-                    }
-                }
-            }
+            var path = RadioCatalogCachePath;
+            if (!File.Exists(path)) return;
+            var cached = JsonSerializer.Deserialize<List<RadioCacheEntry>>(File.ReadAllText(path));
+            if (cached is null || cached.Count == 0) return;
 
             var favorites = _settingsService.Load().RadioFavoriteStations ?? [];
-            var loaded = allStations
+            var stations = cached
                 .Where(item => !string.IsNullOrWhiteSpace(item.Name)
-                    && !string.IsNullOrWhiteSpace(item.UrlResolved)
-                    && Uri.TryCreate(item.UrlResolved, UriKind.Absolute, out var uri)
+                    && !string.IsNullOrWhiteSpace(item.StreamUrl)
+                    && Uri.TryCreate(item.StreamUrl, UriKind.Absolute, out var uri)
                     && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
-                .GroupBy(item => item.UrlResolved!.Trim(), StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.First())
-                .OrderByDescending(item => item.ClickCount)
                 .Select(item =>
                 {
-                    var tags = string.Join(" • ", (item.Tags ?? string.Empty)
-                        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Take(3));
-                    var genre = string.IsNullOrWhiteSpace(tags) ? "Русскоязычное радио" : tags;
-                    var station = new RadioStation(item.Name!.Trim(), genre, item.UrlResolved!.Trim());
+                    var station = new RadioStation(item.Name.Trim(), item.Genre ?? "Радио", item.StreamUrl.Trim());
                     station.IsFavorite = favorites.Contains(station.Name, StringComparer.OrdinalIgnoreCase);
                     return station;
                 })
                 .ToList();
 
-            if (loaded.Count > 0)
-            {
-                _radioStations.Clear();
-                _radioStations.AddRange(loaded);
-                RefreshRadioStations();
-                RadioStatusText.Text = $"Каталог загружен: {loaded.Count} радиостанций. Данные Radio Browser.";
-            }
-            else
-            {
-                _radioCatalogLoaded = false;
-                var reason = failures.Count == 0
-                    ? "Серверы ответили, но не вернули станции."
-                    : string.Join(" | ", failures.Distinct().Take(2));
-                RadioStatusText.Text = "Расширенный каталог недоступен; пока показан резервный список из 5 станций. " + reason;
-            }
+            if (stations.Count == 0) return;
+            _radioStations.Clear();
+            _radioStations.AddRange(stations);
+            RefreshRadioStations();
+            RadioStatusText.Text = $"Загружен сохранённый каталог: {stations.Count} станций. Обновляем список...";
         }
         catch (Exception ex)
         {
+            Debug.WriteLine("Radio catalog cache read failed: " + ex);
+        }
+    }
+
+    private async Task LoadRadioCatalogAsync()
+    {
+        if (_radioCatalogLoaded) return;
+        _radioCatalogLoaded = true;
+
+        // Show the last successful large catalog immediately, even when the API is offline.
+        LoadCachedRadioCatalog();
+        if (_radioStations.Count <= 5)
+            RadioStatusText.Text = "Загружаем расширенный каталог радиостанций...";
+
+        var apiHosts = new[]
+        {
+            "https://all.api.radio-browser.info",
+            "https://de1.api.radio-browser.info",
+            "https://nl1.api.radio-browser.info",
+            "https://at1.api.radio-browser.info",
+            "https://us1.api.radio-browser.info"
+        };
+        var queries = new[]
+        {
+            "/json/stations/search?language=russian&limit=1000&order=clickcount&reverse=true&hidebroken=true",
+            "/json/stations/search?countrycode=RU&limit=1000&order=clickcount&reverse=true&hidebroken=true"
+        };
+
+        var requests = (from host in apiHosts
+                        from query in queries
+                        select FetchRadioBatchAsync(host + query)).ToArray();
+        var batches = await Task.WhenAll(requests);
+        var allStations = batches.SelectMany(batch => batch).ToList();
+
+        var favorites = _settingsService.Load().RadioFavoriteStations ?? [];
+        var loaded = allStations
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name)
+                && !string.IsNullOrWhiteSpace(item.UrlResolved)
+                && Uri.TryCreate(item.UrlResolved, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            .GroupBy(item => item.UrlResolved!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderByDescending(item => item.ClickCount)
+            .Select(item =>
+            {
+                var tags = string.Join(" • ", (item.Tags ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Take(3));
+                var genre = string.IsNullOrWhiteSpace(tags) ? "Русскоязычное радио" : tags;
+                var station = new RadioStation(item.Name!.Trim(), genre, item.UrlResolved!.Trim());
+                station.IsFavorite = favorites.Contains(station.Name, StringComparer.OrdinalIgnoreCase);
+                return station;
+            })
+            .ToList();
+
+        if (loaded.Count > 0)
+        {
+            _radioStations.Clear();
+            _radioStations.AddRange(loaded);
+            RefreshRadioStations();
+            try
+            {
+                var directory = Path.GetDirectoryName(RadioCatalogCachePath)!;
+                Directory.CreateDirectory(directory);
+                var cache = loaded.Select(item => new RadioCacheEntry
+                {
+                    Name = item.Name,
+                    Genre = item.Genre,
+                    StreamUrl = item.StreamUrl
+                }).ToList();
+                await File.WriteAllTextAsync(RadioCatalogCachePath, JsonSerializer.Serialize(cache));
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("Radio catalog cache write failed: " + ex);
+            }
+            RadioStatusText.Text = $"Каталог загружен: {loaded.Count} радиостанций. Список сохранён на этом компьютере.";
+        }
+        else
+        {
             _radioCatalogLoaded = false;
-            RadioStatusText.Text = "Ошибка каталога: " + ex.Message;
-            Debug.WriteLine("Radio Browser catalog error: " + ex);
+            RadioStatusText.Text = _radioStations.Count > 5
+                ? $"Серверы каталога временно недоступны. Оставлен сохранённый список: {_radioStations.Count} станций."
+                : "Не удалось получить расширенный каталог. Пока доступен резервный список из 5 станций.";
+        }
+    }
+
+    private static async Task<List<RadioBrowserStation>> FetchRadioBatchAsync(string url)
+    {
+        try
+        {
+            using var response = await RadioHttpClient.GetAsync(url);
+            response.EnsureSuccessStatusCode();
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            return await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine("Radio Browser query failed (" + url + "): " + ex.Message);
+            return [];
         }
     }
 
@@ -407,6 +486,13 @@ public partial class MainWindow : Window
     {
         _radioCatalogLoaded = false;
         await LoadRadioCatalogAsync();
+    }
+
+    private sealed class RadioCacheEntry
+    {
+        public string Name { get; set; } = string.Empty;
+        public string Genre { get; set; } = string.Empty;
+        public string StreamUrl { get; set; } = string.Empty;
     }
 
     private sealed class RadioBrowserStation
@@ -948,6 +1034,7 @@ public partial class MainWindow : Window
             MessageBox.Show(result.Message, "CurPlay — телеметрия",
                 MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
             RefreshTelemetry();
+            if (result.Success) EnsureTruckScreenPublisher();
         }
         finally
         {
@@ -955,6 +1042,41 @@ public partial class MainWindow : Window
             {
                 button.IsEnabled = true;
                 button.Content = "УСТАНОВИТЬ ТЕЛЕМЕТРИЮ";
+            }
+        }
+    }
+
+    private async void InstallScreenMod_Click(object sender, RoutedEventArgs e)
+    {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        if (string.IsNullOrWhiteSpace(gamePath))
+        {
+            MessageBox.Show("Сначала укажи корневую папку Euro Truck Simulator 2 в настройках CurPlay.",
+                "CurPlay", MessageBoxButton.OK, MessageBoxImage.Information);
+            OpenSettings();
+            return;
+        }
+
+        var button = sender as Button;
+        if (button is not null)
+        {
+            button.IsEnabled = false;
+            button.Content = "СОЗДАНИЕ МОДА...";
+        }
+
+        try
+        {
+            var result = await _screenModInstaller.InstallAsync(gamePath);
+            MessageBox.Show(result.Message, "CurPlay — экран грузовика",
+                MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            if (result.Success) EnsureTruckScreenPublisher();
+        }
+        finally
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = true;
+                button.Content = "УСТАНОВИТЬ МОД ЭКРАНА";
             }
         }
     }
