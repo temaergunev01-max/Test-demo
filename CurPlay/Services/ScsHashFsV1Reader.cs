@@ -96,7 +96,7 @@ internal sealed class ScsHashFsV1Reader : IDisposable
         if (item.Offset > (ulong)_stream.Length || item.StoredSize > (ulong)_stream.Length - item.Offset)
             throw new InvalidDataException("Данные файла выходят за границы архива.");
 
-        var packed = new byte[item.StoredSize];
+        var packed = new byte[checked((int)item.StoredSize)];
         _stream.Position = checked((long)item.Offset);
         ReadExactly(_stream, packed);
         if ((item.Flags & 2) == 0)
