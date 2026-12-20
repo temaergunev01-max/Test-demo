@@ -506,6 +506,7 @@ private fun RadioPanel(
     onPlay: (String, String) -> Unit, onStop: () -> Unit, modifier: Modifier
 ) {
     var directUrl by remember { mutableStateOf("") }
+    var searchText by remember { mutableStateOf(search) }
     Column(modifier.clip(RoundedCornerShape(22.dp)).background(Panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Radio, null, tint = Accent, modifier = Modifier.size(30.dp))
@@ -522,9 +523,9 @@ private fun RadioPanel(
         }
         Text(status, color = if (isPlaying) Color(0xFF45D39A) else Muted, fontSize = 12.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(value = search, onValueChange = { onSearch(it) }, modifier = Modifier.weight(1f),
+            OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.weight(1f),
                 label = { Text("Поиск радиостанции") }, singleLine = true)
-            Button(onClick = { onSearch(search) }, enabled = !loading) { Text("Найти") }
+            Button(onClick = { onSearch(searchText) }, enabled = !loading) { Text("Найти") }
         }
         if (loading) Text("Загружаем станции…", color = Accent, fontSize = 12.sp)
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
