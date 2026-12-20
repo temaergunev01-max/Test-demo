@@ -1,0 +1,11 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+[Aa]rtifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+# Rider
+.idea/
