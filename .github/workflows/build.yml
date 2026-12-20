@@ -25,6 +25,24 @@ jobs:
           ref: fca999aa90b83e30073f88da56acf49d524e86db
           path: telemetry-source
 
+      - name: Apply Windows shared-memory type fixes to upstream plugin
+        shell: pwsh
+        run: |
+          $header = "telemetry-source/scs-telemetry/inc/sharedmemory.hpp"
+          $headerText = Get-Content $header -Raw
+          $headerText = $headerText.Replace("SharedMemory(const char* newNamePtr, unsigned int size);", "SharedMemory(shm_name_t newNamePtr, unsigned int size);")
+          Set-Content -Path $header -Value $headerText -NoNewline
+
+          $implementation = "telemetry-source/scs-telemetry/src/sharedmemory.cpp"
+          $implementationText = Get-Content $implementation -Raw
+          $implementationText = $implementationText.Replace("SharedMemory::SharedMemory(const char* newNamePtr, unsigned int size)", "SharedMemory::SharedMemory(shm_name_t newNamePtr, unsigned int size)")
+          Set-Content -Path $implementation -Value $implementationText -NoNewline
+
+          $platform = "telemetry-source/scs-telemetry/src/sharedmemory_platform.cpp"
+          $platformText = Get-Content $platform -Raw
+          $platformText = $platformText.Replace("CreateFileMapping(", "CreateFileMappingW(").Replace("OpenFileMapping(", "OpenFileMappingW(")
+          Set-Content -Path $platform -Value $platformText -NoNewline
+
       - name: Build SCS telemetry plugin (x64)
         shell: pwsh
         run: |
