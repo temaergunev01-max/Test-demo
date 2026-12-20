@@ -23,7 +23,6 @@ public partial class MainWindow : Window
     private readonly List<string> _musicFiles = [];
     private readonly List<MusicTrack> _musicTracks = [];
     private int _currentTrackIndex = -1;
-    private Task<string>? _musiMuXSetupTask;
 
     public MainWindow()
     {
@@ -34,7 +33,6 @@ public partial class MainWindow : Window
         Loaded += (_, _) =>
         {
             RefreshGameStatus();
-            _ = PrepareMusiMuXAsync();
         };
         Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); };
         _gameStatusTimer.Start();
@@ -55,7 +53,6 @@ public partial class MainWindow : Window
     private void ShowPage(string page)
     {
         if (page == "Настройки") { OpenSettings(); return; }
-        if (page == "MusiMuX") { LaunchMusiMuX(); return; }
 
         PageTitle.Text = page == "Главная" ? "Добро пожаловать в CurPlay" : page;
         PageSubtitle.Text = page switch
@@ -63,6 +60,7 @@ public partial class MainWindow : Window
             "Главная" => "Мультимедиа-панель для твоего грузовика",
             "Карты" => "Игровая карта ETS2 и навигация",
             "Музыка" => "Локальный плеер — музыка без подписки",
+            "VK Музыка" => "Онлайн-музыка внутри CurPlay",
             "Радио" => "Онлайн-радио внутри CurPlay",
             "VK Видео" => "Отдельный раздел VK Видео",
             "Браузер" => "Интернет-браузер CurPlay",
@@ -72,6 +70,7 @@ public partial class MainWindow : Window
 
         HomePage.Visibility = page == "Главная" ? Visibility.Visible : Visibility.Collapsed;
         PlayerPage.Visibility = page == "Музыка" ? Visibility.Visible : Visibility.Collapsed;
+        OnlineMusicPage.Visibility = page == "VK Музыка" ? Visibility.Visible : Visibility.Collapsed;
         MapPage.Visibility = page == "Карты" ? Visibility.Visible : Visibility.Collapsed;
         RadioPage.Visibility = page == "Радио" ? Visibility.Visible : Visibility.Collapsed;
         VideoPage.Visibility = page == "VK Видео" ? Visibility.Visible : Visibility.Collapsed;
@@ -80,6 +79,12 @@ public partial class MainWindow : Window
 
         if (page == "Браузер")
             _ = NavigateToPageAsync(page);
+        else if (page == "Радио")
+            _ = NavigateServiceAsync(RadioBrowser, "https://top-radio.ru", "радио");
+        else if (page == "VK Видео")
+            _ = NavigateServiceAsync(VideoBrowser, "https://vkvideo.ru", "VK Видео");
+        else if (page == "VK Музыка")
+            _ = NavigateServiceAsync(OnlineMusicBrowser, "https://vk.com/music", "VK Музыка");
     }
 
     private static string GetPageUrl(string page) => page switch
@@ -206,103 +211,22 @@ public partial class MainWindow : Window
     }
 
 
-    private void RadioPlay_Click(object sender, RoutedEventArgs e)
-    {
-        var address = RadioStreamAddress.Text.Trim();
-        if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-        {
-            RadioStatusText.Text = "Укажи корректную прямую HTTP(S)-ссылку на аудиопоток.";
-            return;
-        }
-
-        try
-        {
-            RadioPlayer.Stop();
-            RadioPlayer.Source = uri;
-            RadioPlayer.Play();
-            RadioStatusText.Text = "Подключаемся к радиостанции...";
-        }
-        catch (Exception ex)
-        {
-            RadioStatusText.Text = "Не удалось запустить поток: " + ex.Message;
-        }
-    }
-
-    private void RadioStop_Click(object sender, RoutedEventArgs e)
-    {
-        RadioPlayer.Stop();
-        RadioStatusText.Text = "Воспроизведение остановлено.";
-    }
-
-    private void RadioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
-    {
-        RadioStatusText.Text = "Поток не поддерживается или недоступен. Проверь прямую ссылку станции.";
-    }
-
-    private void OpenVkVideo_Click(object sender, RoutedEventArgs e)
+    private async Task NavigateServiceAsync(Microsoft.Web.WebView2.Wpf.WebView2 view, string url, string serviceName)
     {
         try
         {
-            Process.Start(new ProcessStartInfo("https://vkvideo.ru") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show("Не удалось открыть VK Видео: " + ex.Message, "CurPlay",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private Task<string> EnsureMusiMuXAsync()
-    {
-        if (_musiMuXSetupTask is null)
-        {
-            var settings = _settingsService.Load();
-            _musiMuXSetupTask = MusiMuXInstaller.EnsureInstalledAsync(settings.MusiMuXPath);
-        }
-
-        return _musiMuXSetupTask;
-    }
-
-    private async Task PrepareMusiMuXAsync()
-    {
-        try
-        {
-            var executable = await EnsureMusiMuXAsync();
-            var settings = _settingsService.Load();
-            if (!string.Equals(settings.MusiMuXPath, executable, StringComparison.OrdinalIgnoreCase))
-            {
-                settings.MusiMuXPath = executable;
-                _settingsService.Save(settings);
-            }
-        }
-        catch
-        {
-            // Startup remains quiet if the network is unavailable.
-            // Clicking MusiMuX will show the actionable error instead.
-        }
-    }
-
-    private async void LaunchMusiMuX()
-    {
-        try
-        {
-            var executable = await EnsureMusiMuXAsync();
-            var settings = _settingsService.Load();
-            settings.MusiMuXPath = executable;
-            _settingsService.Save(settings);
-
-            Process.Start(new ProcessStartInfo(executable)
-            {
-                UseShellExecute = true,
-                WorkingDirectory = Path.GetDirectoryName(executable)!
-            });
+            await view.EnsureCoreWebView2Async();
+            var core = view.CoreWebView2;
+            core.Settings.AreDefaultContextMenusEnabled = true;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.IsZoomControlEnabled = true;
+            core.Navigate(url);
         }
         catch (Exception ex)
         {
             MessageBox.Show(
-                "Не удалось автоматически загрузить или установить MusiMuX. Проверь подключение к интернету и попробуй снова.\n\n" + ex.Message,
-                "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Warning);
+                $"Не удалось открыть {serviceName} внутри CurPlay. Проверь наличие Microsoft Edge WebView2 Runtime и подключение к интернету.\n\n{ex.Message}",
+                "CurPlay", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -331,15 +255,16 @@ public partial class MainWindow : Window
     {
         var palette = theme switch
         {
-            "Carbon" => new[] { "#101317", "#171C22", "#222A33", "#52B8D5", "#9BAAB8" },
-            "Light" => new[] { "#E8EEF3", "#DCE5EC", "#FFFFFF", "#168A70", "#526779" },
-            _ => new[] { "#0D1520", "#131F2D", "#1B2B3C", "#55C7A5", "#8FA4B8" }
+            "Carbon" => new[] { "#101317", "#171C22", "#222A33", "#52B8D5", "#9BAAB8", "#F2F5F7" },
+            "Light" => new[] { "#E8EEF3", "#DCE5EC", "#FFFFFF", "#168A70", "#526779", "#17232D" },
+            _ => new[] { "#0D1520", "#131F2D", "#1B2B3C", "#55C7A5", "#8FA4B8", "#F2F5F7" }
         };
         SetBrush("BackgroundBrush", palette[0]);
         SetBrush("SidebarBrush", palette[1]);
         SetBrush("PanelBrush", palette[2]);
         SetBrush("AccentBrush", palette[3]);
         SetBrush("MutedBrush", palette[4]);
+        SetBrush("TextBrush", palette[5]);
     }
 
     private void SetBrush(string key, string color)
