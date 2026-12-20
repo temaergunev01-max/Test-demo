@@ -1,4 +1,5 @@
 using System.Net.Http;
+using System.IO;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -170,15 +171,50 @@ public static class MusiMuXInstaller
     {
         var candidates = new List<string>();
 
-        if (!string.IsNullOrWhiteSpace(savedPath))
-            candidates.Add(savedPath);
+        void AddExecutable(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            var cleaned = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+            var comma = cleaned.LastIndexOf(',');
+            if (comma > 0 && int.TryParse(cleaned[(comma + 1)..], out _))
+                cleaned = cleaned[..comma].Trim().Trim('"');
+            if (File.Exists(cleaned) && cleaned.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                candidates.Add(cleaned);
+        }
+
+        void AddFromDirectory(string? directory)
+        {
+            if (string.IsNullOrWhiteSpace(directory)) return;
+            var root = Environment.ExpandEnvironmentVariables(directory);
+            if (!Directory.Exists(root)) return;
+
+            AddExecutable(Path.Combine(root, ProductFileName));
+            AddExecutable(Path.Combine(root, "app", ProductFileName));
+
+            // Some Tauri/NSIS builds place the app executable one directory below the install root.
+            try
+            {
+                foreach (var file in Directory.EnumerateFiles(root, ProductFileName, SearchOption.AllDirectories)
+                             .Take(100))
+                    AddExecutable(file);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException)
+            {
+                // Keep checking other known installation locations.
+            }
+        }
+
+        AddExecutable(savedPath);
 
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        candidates.Add(Path.Combine(local, "MusiMuX", ProductFileName));
-        candidates.Add(Path.Combine(local, "Programs", "MusiMuX", ProductFileName));
+        AddFromDirectory(Path.Combine(local, "MusiMuX"));
+        AddFromDirectory(Path.Combine(local, "Programs", "MusiMuX"));
 
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        candidates.Add(Path.Combine(programFiles, "MusiMuX", ProductFileName));
+        AddFromDirectory(Path.Combine(programFiles, "MusiMuX"));
+
+        var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        AddFromDirectory(Path.Combine(programFilesX86, "MusiMuX"));
 
         foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
         {
@@ -187,6 +223,16 @@ public static class MusiMuXInstaller
                 try
                 {
                     using var baseKey = RegistryKey.OpenBaseKey(hive, view);
+
+                    // Windows App Paths registration is the most direct executable lookup.
+                    using (var appPath = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\MusiMuX.exe"))
+                    {
+                        AddExecutable(appPath?.GetValue(null) as string);
+                        AddExecutable(appPath?.GetValue("Path") as string is string appDirectory
+                            ? Path.Combine(appDirectory, ProductFileName)
+                            : null);
+                    }
+
                     using var uninstall = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
                     if (uninstall is null) continue;
 
@@ -199,13 +245,20 @@ public static class MusiMuXInstaller
 
                         var installLocation = item?.GetValue("InstallLocation") as string;
                         var displayIcon = item?.GetValue("DisplayIcon") as string;
-                        if (!string.IsNullOrWhiteSpace(installLocation))
-                            candidates.Add(Path.Combine(installLocation, ProductFileName));
-                        if (!string.IsNullOrWhiteSpace(displayIcon))
-                            candidates.Add(displayIcon.Trim().Trim('"').Split(',')[0]);
+                        var uninstallString = item?.GetValue("UninstallString") as string;
+
+                        AddFromDirectory(installLocation);
+                        AddExecutable(displayIcon);
+
+                        if (!string.IsNullOrWhiteSpace(uninstallString))
+                        {
+                            var uninstallExe = uninstallString.Trim().Trim('"').Split('"')[0];
+                            if (File.Exists(uninstallExe))
+                                AddFromDirectory(Path.GetDirectoryName(uninstallExe));
+                        }
                     }
                 }
-                catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
+                catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
                 {
                     // Continue with the remaining registry view and known install paths.
                 }
