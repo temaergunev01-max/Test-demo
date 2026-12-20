@@ -116,7 +116,9 @@ jobs:
           $target = Join-Path $publish "Assets/Telemetry"
           $required = @(
             @{ Source = (Join-Path $source "win-x64/scs-telemetry.dll"); Target = (Join-Path $target "win-x64/scs-telemetry.dll") },
-            @{ Source = (Join-Path $source "win-x86/scs-telemetry.dll"); Target = (Join-Path $target "win-x86/scs-telemetry.dll") }
+            @{ Source = (Join-Path $source "win-x86/scs-telemetry.dll"); Target = (Join-Path $target "win-x86/scs-telemetry.dll") },
+            @{ Source = (Join-Path $source "win-x64/CurPlayScreenBridge.dll"); Target = (Join-Path $target "win-x64/CurPlayScreenBridge.dll") },
+            @{ Source = (Join-Path $source "win-x86/CurPlayScreenBridge.dll"); Target = (Join-Path $target "win-x86/CurPlayScreenBridge.dll") }
           )
           foreach ($item in $required) {
             if (-not (Test-Path -LiteralPath $item.Source -PathType Leaf)) { throw "Missing built telemetry plugin: $($item.Source)" }
@@ -159,12 +161,14 @@ jobs:
           $publish = "artifacts/CurPlay-win-x64"
           $x64 = Join-Path $publish "Assets/Telemetry/win-x64/scs-telemetry.dll"
           $x86 = Join-Path $publish "Assets/Telemetry/win-x86/scs-telemetry.dll"
-          if (-not (Test-Path $x64) -or -not (Test-Path $x86)) { throw "The final application package is missing one or more telemetry DLLs." }
+          $bridge64 = Join-Path $publish "Assets/Telemetry/win-x64/CurPlayScreenBridge.dll"
+          $bridge86 = Join-Path $publish "Assets/Telemetry/win-x86/CurPlayScreenBridge.dll"
+          if (-not (Test-Path $x64) -or -not (Test-Path $x86) -or -not (Test-Path $bridge64) -or -not (Test-Path $bridge86)) { throw "The final application package is missing telemetry or runtime probe DLLs." }
           Compress-Archive -Path "$publish/*" -DestinationPath "CurPlay-win-x64.zip" -Force
           $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path "CurPlay-win-x64.zip"))
           try {
             $entries = $archive.Entries.FullName
-            foreach ($requiredPath in @("Assets/Telemetry/win-x64/scs-telemetry.dll", "Assets/Telemetry/win-x86/scs-telemetry.dll", "libvlc/win-x64/libvlc.dll", "libvlc/win-x64/libvlccore.dll")) {
+            foreach ($requiredPath in @("Assets/Telemetry/win-x64/scs-telemetry.dll", "Assets/Telemetry/win-x86/scs-telemetry.dll", "Assets/Telemetry/win-x64/CurPlayScreenBridge.dll", "Assets/Telemetry/win-x86/CurPlayScreenBridge.dll", "libvlc/win-x64/libvlc.dll", "libvlc/win-x64/libvlccore.dll")) {
               if ($entries -notcontains $requiredPath) { throw "Final ZIP is missing $requiredPath" }
             }
           } finally { $archive.Dispose() }
