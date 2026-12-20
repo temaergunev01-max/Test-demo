@@ -16,6 +16,11 @@ public partial class SettingsWindow : Window
         var settings = _settingsService.Load();
         GamePathTextBox.Text = settings.Ets2InstallPath;
         FullscreenCheckBox.IsChecked = settings.FullscreenMode;
+        foreach (ComboBoxItem item in RadioSkinComboBox.Items)
+            if (string.Equals(item.Tag?.ToString(), settings.RadioSkin, StringComparison.OrdinalIgnoreCase))
+                RadioSkinComboBox.SelectedItem = item;
+        RadioSkinComboBox.SelectionChanged += (_, _) => UpdateRadioSkinPreview();
+        UpdateRadioSkinPreview();
         foreach (ComboBoxItem item in ThemeComboBox.Items)
             if (string.Equals(item.Tag?.ToString(), settings.Theme, StringComparison.OrdinalIgnoreCase))
                 ThemeComboBox.SelectedItem = item;
@@ -53,6 +58,8 @@ public partial class SettingsWindow : Window
                 Ets2InstallPath = path,
                 MusiMuXPath = old.MusiMuXPath,
                 Theme = theme,
+                RadioSkin = (RadioSkinComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Modern",
+                RadioFavoriteStations = old.RadioFavoriteStations,
                 FullscreenMode = FullscreenCheckBox.IsChecked == true,
                 MusicFiles = old.MusicFiles
             });
@@ -64,6 +71,17 @@ public partial class SettingsWindow : Window
             StatusText.Text = "Не удалось сохранить настройки: " + ex.Message;
             StatusText.Foreground = System.Windows.Media.Brushes.Orange;
         }
+    }
+
+    private void UpdateRadioSkinPreview()
+    {
+        var skin = (RadioSkinComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Modern";
+        (RadioSkinPreviewTitle.Text, RadioSkinPreviewSubtitle.Text) = skin switch
+        {
+            "Classic" => ("CURPLAY  •  FM 101.2", "◀◀   RADIO   ▶▶   ·   98.5 MHz"),
+            "Minimal" => ("CURPLAY", "PLAY  /  PAUSE  /  NEXT"),
+            _ => ("CURPLAY  /  MEDIA", "♫  Музыка · Радио · Навигация")
+        };
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
