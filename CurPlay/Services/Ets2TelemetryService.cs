@@ -39,17 +39,19 @@ public sealed class Ets2TelemetryService : IDisposable
             var timestamp = BitConverter.ToUInt64(_buffer, 8);
             if (timestamp == 0) return false;
 
-            // SCS telemetry stores navigation distance in metres.
+            // Offsets below follow scsTelemetryMap_t from the exact SCS plugin source revision
+            // built by the repository workflow. The previous offsets were incorrect.
+            // Navigation distance is stored in metres by the SCS SDK.
             // Convert to kilometres before exposing it to the UI.
             snapshot = new Ets2TelemetrySnapshot
             {
                 IsPaused = _buffer[4] != 0,
-                SpeedKmh = ReadFloat(944) * 3.6f,
-                Rpm = ReadFloat(948),
-                FuelLitres = ReadFloat(996),
-                NavigationDistanceKm = ReadFloat(1056) / 1000f,
-                SpeedLimitKmh = ReadFloat(1064) * 3.6f,
-                Gear = BitConverter.ToInt32(_buffer, 504),
+                SpeedKmh = ReadFloat(704) * 3.6f,
+                Rpm = ReadFloat(708),
+                FuelLitres = ReadFloat(756),
+                NavigationDistanceKm = ReadFloat(816) / 1000f,
+                SpeedLimitKmh = ReadFloat(824) * 3.6f,
+                Gear = BitConverter.ToInt32(_buffer, 508),
                 PositionX = ReadDouble(2200),
                 PositionZ = ReadDouble(2216)
             };
