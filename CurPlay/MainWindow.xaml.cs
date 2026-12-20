@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private bool _radioCatalogLoaded;
     private readonly LibVLC? _radioLibVlc;
     private readonly MediaPlayer? _radioMediaPlayer;
+    private TruckScreenWindow? _truckScreenWindow;
 
     private static HttpClient CreateRadioHttpClient()
     {
@@ -81,9 +82,27 @@ public partial class MainWindow : Window
             _radioMediaPlayer?.Stop();
             _radioMediaPlayer?.Dispose();
             _radioLibVlc?.Dispose();
+            _truckScreenWindow?.Close();
             _telemetryService.Dispose();
         };
         _gameStatusTimer.Start();
+    }
+
+    private void OpenTruckScreen_Click(object sender, RoutedEventArgs e)
+    {
+        if (_truckScreenWindow is null)
+        {
+            _truckScreenWindow = new TruckScreenWindow();
+            _truckScreenWindow.Closed += (_, _) => _truckScreenWindow = null;
+        }
+
+        if (!_truckScreenWindow.IsVisible)
+            _truckScreenWindow.Show();
+
+        if (_truckScreenWindow.WindowState == WindowState.Minimized)
+            _truckScreenWindow.WindowState = WindowState.Normal;
+
+        _truckScreenWindow.Activate();
     }
 
     private void Navigation_Click(object sender, RoutedEventArgs e)
