@@ -11,6 +11,12 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import androidx.media3.common.AudioAttributes as MediaAudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -43,6 +49,8 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,6 +81,49 @@ private val White = Color(0xFFF3F7FB)
 class MainActivity : ComponentActivity() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var radioPlayer: ExoPlayer? = null
+    private var radioStatus by mutableStateOf("Вставьте ссылку на интернет-поток")
+    private var radioIsPlaying by mutableStateOf(false)
+
+    private fun playRadio(url: String) {
+        val uri = Uri.parse(url.trim())
+        if (uri.scheme !in listOf("http", "https") || uri.host.isNullOrBlank()) {
+            radioStatus = "Укажите корректную ссылку http:// или https://"
+            return
+        }
+        runCatching {
+            val player = radioPlayer ?: ExoPlayer.Builder(this).build().also { created ->
+                created.setAudioAttributes(
+                    MediaAudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true
+                )
+                created.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        radioIsPlaying = isPlaying
+                        if (isPlaying) radioStatus = "Эфир воспроизводится"
+                    }
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_BUFFERING) radioStatus = "Подключение к потоку…"
+                    }
+                    override fun onPlayerError(error: PlaybackException) {
+                        radioIsPlaying = false
+                        radioStatus = "Не удалось открыть поток. Проверьте ссылку и подключение."
+                    }
+                })
+                radioPlayer = created
+            }
+            radioStatus = "Подключение к потоку…"
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+        }.onFailure { radioStatus = "Не удалось запустить радиопоток" }
+    }
+
+    private fun stopRadio() {
+        radioPlayer?.pause()
+        radioIsPlaying = false
+        radioStatus = "Воспроизведение остановлено"
+    }
     private val mediaManager by lazy { getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager }
     private var activeController: MediaController? = null
     private var sessionsListenerRegistered = false
@@ -159,11 +210,17 @@ class MainActivity : ComponentActivity() {
         activeController = null
         super.onStop()
     }
+    override fun onDestroy() {
+        radioPlayer?.release()
+        radioPlayer = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(11, 17, 25)
         window.navigationBarColor = android.graphics.Color.rgb(11, 17, 25)
-        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess) }
+        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess, radioStatus, radioIsPlaying, ::playRadio, ::stopRadio) }
     }
 
     private fun launchMaps() {
@@ -191,7 +248,8 @@ private fun CurPlayApp(
     onVk: () -> Unit,
     onBrowser: () -> Unit,
     mediaTitle: String, mediaArtist: String, mediaPlaying: Boolean, hasMediaSession: Boolean,
-    onPrevious: () -> Unit, onTogglePlayback: () -> Unit, onNext: () -> Unit, onConnectMedia: () -> Unit
+    onPrevious: () -> Unit, onTogglePlayback: () -> Unit, onNext: () -> Unit, onConnectMedia: () -> Unit,
+    radioStatus: String, radioIsPlaying: Boolean, onPlayRadio: (String) -> Unit, onStopRadio: () -> Unit
 ) {
     val items = listOf(
         NavItem("Главная", Icons.Default.Home),
@@ -266,6 +324,9 @@ private fun CurPlayApp(
                     }
 
                     Spacer(Modifier.height(14.dp))
+                    if (selected == 3) {
+                        RadioPanel(radioStatus, radioIsPlaying, onPlayRadio, onStopRadio, Modifier.weight(1f).fillMaxWidth())
+                    } else {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1.25f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             DashboardTile("НАВИГАЦИЯ", "Открыть карты", Icons.Default.Map, Modifier.weight(1f)) { onMaps() }
@@ -284,6 +345,7 @@ private fun CurPlayApp(
                         }
                     }
                     Spacer(Modifier.height(10.dp))
+                    }
                     Text("Сенсорное управление • Мышь • Подготовка к кнопкам руля", color = Muted, fontSize = 10.sp,
                         modifier = Modifier.padding(start = 4.dp))
                 }
@@ -368,5 +430,37 @@ private fun MusicCard(
             Text("Подключить управление медиаплеером", color = Accent, fontSize = 11.sp,
                 modifier = Modifier.fillMaxWidth().clickable(onClick = onConnect).padding(top = 2.dp))
         }
+    }
+}
+
+@Composable
+private fun RadioPanel(status: String, isPlaying: Boolean, onPlay: (String) -> Unit, onStop: () -> Unit, modifier: Modifier) {
+    var streamUrl by remember { mutableStateOf("") }
+    Column(modifier.clip(RoundedCornerShape(22.dp)).background(Panel).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Radio, null, tint = Accent, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text("ИНТЕРНЕТ-РАДИО", color = White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Сетевой аудиопоток", color = Muted, fontSize = 12.sp)
+            }
+        }
+        Text("Вставьте прямую ссылку на интернет-поток радиостанции (MP3, AAC или HLS).", color = Muted, fontSize = 13.sp)
+        OutlinedTextField(value = streamUrl, onValueChange = { streamUrl = it }, modifier = Modifier.fillMaxWidth(),
+            label = { Text("Ссылка на радиопоток") }, placeholder = { Text("https://example.com/radio.mp3") }, singleLine = true)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { onPlay(streamUrl) }, enabled = streamUrl.isNotBlank()) {
+                Icon(Icons.Default.PlayArrow, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Слушать")
+            }
+            Button(onClick = onStop, enabled = isPlaying) {
+                Icon(Icons.Default.Pause, null)
+                Spacer(Modifier.width(6.dp))
+                Text("Остановить")
+            }
+        }
+        Text(status, color = if (isPlaying) Color(0xFF45D39A) else Muted, fontSize = 13.sp)
+        Text("Пока доступно воспроизведение по прямой ссылке. Каталог станций и избранное добавим следующим этапом.", color = Muted, fontSize = 11.sp)
     }
 }
