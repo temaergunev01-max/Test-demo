@@ -298,31 +298,44 @@ public partial class MainWindow : Window
     {
         if (_radioCatalogLoaded) return;
         _radioCatalogLoaded = true;
-        RadioStatusText.Text = "Загружаем расширенный каталог русскоязычных радиостанций...";
+        RadioStatusText.Text = "Подключаемся к каталогу радиостанций...";
         try
         {
-            // Merge Russian-language stations with stations registered in Russia.
-            var catalogUrls = new[]
+            // Radio Browser recommends trying more than one API mirror.
+            // The all.api host is a DNS round-robin entry; de1 is a direct fallback.
+            var apiHosts = new[]
             {
-                "https://de1.api.radio-browser.info/json/stations/search?language=russian&limit=1000&order=clickcount&reverse=true&hidebroken=true",
-                "https://de1.api.radio-browser.info/json/stations/search?countrycode=RU&limit=1000&order=clickcount&reverse=true&hidebroken=true"
+                "https://all.api.radio-browser.info",
+                "https://de1.api.radio-browser.info"
+            };
+            var queries = new[]
+            {
+                "/json/stations/search?language=russian&limit=1000&order=clickcount&reverse=true&hidebroken=true",
+                "/json/stations/search?countrycode=RU&limit=1000&order=clickcount&reverse=true&hidebroken=true"
             };
 
             var allStations = new List<RadioBrowserStation>();
-            foreach (var url in catalogUrls)
+            var failures = new List<string>();
+            foreach (var host in apiHosts)
             {
-                try
+                foreach (var query in queries)
                 {
-                    using var response = await RadioHttpClient.GetAsync(url);
-                    response.EnsureSuccessStatusCode();
-                    await using var stream = await response.Content.ReadAsStreamAsync();
-                    var batch = await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
-                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                    if (batch is not null) allStations.AddRange(batch);
-                }
-                catch (Exception queryException)
-                {
-                    Debug.WriteLine("Radio Browser query failed: " + queryException);
+                    try
+                    {
+                        using var response = await RadioHttpClient.GetAsync(host + query);
+                        response.EnsureSuccessStatusCode();
+                        await using var stream = await response.Content.ReadAsStreamAsync();
+                        var batch = await JsonSerializer.DeserializeAsync<List<RadioBrowserStation>>(stream,
+                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        if (batch is not null)
+                            allStations.AddRange(batch);
+                    }
+                    catch (Exception queryException)
+                    {
+                        failures.Add(new Uri(host).Host + ": " + queryException.GetType().Name
+                            + (string.IsNullOrWhiteSpace(queryException.Message) ? "" : " — " + queryException.Message));
+                        Debug.WriteLine("Radio Browser query failed: " + queryException);
+                    }
                 }
             }
 
@@ -352,18 +365,21 @@ public partial class MainWindow : Window
                 _radioStations.Clear();
                 _radioStations.AddRange(loaded);
                 RefreshRadioStations();
-                RadioStatusText.Text = $"Каталог обновлён: {loaded.Count} станций из России и русскоязычного эфира. Некоторые потоки могут быть временно недоступны.";
+                RadioStatusText.Text = $"Каталог загружен: {loaded.Count} радиостанций. Данные Radio Browser.";
             }
             else
             {
                 _radioCatalogLoaded = false;
-                RadioStatusText.Text = "Не удалось получить каталог. Проверь интернет; резервный список доступен.";
+                var reason = failures.Count == 0
+                    ? "Серверы ответили, но не вернули станции."
+                    : string.Join(" | ", failures.Distinct().Take(2));
+                RadioStatusText.Text = "Расширенный каталог недоступен; пока показан резервный список из 5 станций. " + reason;
             }
         }
         catch (Exception ex)
         {
             _radioCatalogLoaded = false;
-            RadioStatusText.Text = "Не удалось обновить каталог. Проверь интернет. Резервный список доступен.";
+            RadioStatusText.Text = "Ошибка каталога: " + ex.Message;
             Debug.WriteLine("Radio Browser catalog error: " + ex);
         }
     }
