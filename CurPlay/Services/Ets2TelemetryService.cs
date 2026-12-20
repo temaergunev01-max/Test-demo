@@ -12,6 +12,19 @@ public sealed class Ets2TelemetryService : IDisposable
     private MemoryMappedViewAccessor? _view;
     private readonly byte[] _buffer = new byte[MapSize];
 
+    public static string? FindPluginPath(string gamePath)
+    {
+        if (string.IsNullOrWhiteSpace(gamePath) || !Directory.Exists(gamePath))
+            return null;
+
+        var candidates = new[]
+        {
+            Path.Combine(gamePath, "bin", "win_x64", "plugins", "scs-telemetry.dll"),
+            Path.Combine(gamePath, "bin", "win_x86", "plugins", "scs-telemetry.dll")
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
     public bool TryRead(out Ets2TelemetrySnapshot? snapshot)
     {
         snapshot = null;
@@ -29,11 +42,11 @@ public sealed class Ets2TelemetryService : IDisposable
             snapshot = new Ets2TelemetrySnapshot
             {
                 IsPaused = _buffer[4] != 0,
-                SpeedKmh = ReadFloat(1752) * 3.6f,
-                Rpm = ReadFloat(1756),
-                FuelLitres = ReadFloat(1804),
-                NavigationDistanceKm = ReadFloat(1864),
-                SpeedLimitKmh = ReadFloat(1872) * 3.6f,
+                SpeedKmh = ReadFloat(1748) * 3.6f,
+                Rpm = ReadFloat(1752),
+                FuelLitres = ReadFloat(1800),
+                NavigationDistanceKm = ReadFloat(1860),
+                SpeedLimitKmh = ReadFloat(1868) * 3.6f,
                 Gear = BitConverter.ToInt32(_buffer, 704),
                 PositionX = ReadDouble(2300),
                 PositionZ = ReadDouble(2316)

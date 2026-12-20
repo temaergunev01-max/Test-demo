@@ -768,16 +768,30 @@ public partial class MainWindow : Window
 
     private void RefreshTelemetry()
     {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        var pluginPath = Ets2TelemetryService.FindPluginPath(gamePath);
+
+        if (pluginPath is null)
+        {
+            TelemetryConnectionText.Text = "ПЛАГИН ТЕЛЕМЕТРИИ НЕ НАЙДЕН";
+            TelemetrySpeedText.Text = "—";
+            TelemetryRpmText.Text = "—";
+            TelemetryGearText.Text = "—";
+            TelemetryFuelText.Text = "—";
+            TelemetryRouteText.Text = string.IsNullOrWhiteSpace(gamePath)
+                ? "Сначала укажи папку ETS2 в настройках CurPlay."
+                : "Файл scs-telemetry.dll не найден. Ожидаемый путь: bin\\win_x64\\plugins\\scs-telemetry.dll (или win_x86).";
+            return;
+        }
+
         if (!_telemetryService.TryRead(out var data) || data is null)
         {
-            if (TelemetryConnectionText is not null)
-                TelemetryConnectionText.Text = "ОЖИДАНИЕ ТЕЛЕМЕТРИИ SCS";
-            if (TelemetrySpeedText is not null) TelemetrySpeedText.Text = "—";
-            if (TelemetryRpmText is not null) TelemetryRpmText.Text = "—";
-            if (TelemetryGearText is not null) TelemetryGearText.Text = "—";
-            if (TelemetryFuelText is not null) TelemetryFuelText.Text = "—";
-            if (TelemetryRouteText is not null)
-                TelemetryRouteText.Text = "Для получения данных установи SCS Telemetry SDK-плагин в папку игры.";
+            TelemetryConnectionText.Text = "ПЛАГИН НАЙДЕН • ОЖИДАНИЕ ДАННЫХ";
+            TelemetrySpeedText.Text = "—";
+            TelemetryRpmText.Text = "—";
+            TelemetryGearText.Text = "—";
+            TelemetryFuelText.Text = "—";
+            TelemetryRouteText.Text = "Плагин обнаружен. Запусти ETS2 и проверь, что игра активировала SCS Telemetry SDK.";
             return;
         }
 
