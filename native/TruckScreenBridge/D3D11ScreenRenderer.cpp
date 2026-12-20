@@ -50,16 +50,15 @@ void Log(const char* message) noexcept {
     CurPlayWriteLog(message);
 }
 
-bool IsScreenTextureCandidate(const D3D11_TEXTURE2D_DESC& desc,
-    const D3D11_SUBRESOURCE_DATA* initialData) noexcept {
+bool IsScreenTextureCandidate(const D3D11_TEXTURE2D_DESC& desc) noexcept {
     return desc.Width == kScreenTextureWidth
         && desc.Height == kScreenTextureHeight
         && desc.MipLevels == 1
         && desc.ArraySize == 1
         && desc.SampleDesc.Count == 1
+        && desc.Format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB
         && desc.Usage == D3D11_USAGE_DEFAULT
-        && (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) != 0
-        && initialData == nullptr;
+        && (desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) != 0;
 }
 
 void ReleaseScreenTexture() noexcept {
@@ -81,12 +80,11 @@ HRESULT STDMETHODCALLTYPE HookCreateTexture2D(
     const D3D11_SUBRESOURCE_DATA* initialData,
     ID3D11Texture2D** texture) {
     if (!g_originalCreateTexture2D) return E_FAIL;
-    if (!desc || !IsScreenTextureCandidate(*desc, initialData)) {
+    if (!desc || !IsScreenTextureCandidate(*desc)) {
         return g_originalCreateTexture2D(device, desc, initialData, texture);
     }
 
     D3D11_TEXTURE2D_DESC live = *desc;
-    live.Format = DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     live.Usage = D3D11_USAGE_DYNAMIC;
     live.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     live.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -96,7 +94,7 @@ HRESULT STDMETHODCALLTYPE HookCreateTexture2D(
     live.SampleDesc.Count = 1;
     live.SampleDesc.Quality = 0;
 
-    const HRESULT result = g_originalCreateTexture2D(device, &live, nullptr, texture);
+    const HRESULT result = g_originalCreateTexture2D(device, &live, initialData, texture);
     if (SUCCEEDED(result) && texture && *texture) {
         (*texture)->AddRef();
         ID3D11Texture2D* old = nullptr;
