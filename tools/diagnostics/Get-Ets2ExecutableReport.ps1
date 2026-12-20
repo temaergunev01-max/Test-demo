@@ -145,7 +145,7 @@ try {
     $stringHits = [System.Collections.Generic.List[string]]::new()
     $asciiText = [System.Text.Encoding]::ASCII.GetString($bytes)
     $unicodeText = [System.Text.Encoding]::Unicode.GetString($bytes)
-    $stringPattern = '(?i)(d3d11\\.dll|dxgi\\.dll|opengl32\\.dll|D3D11CreateDevice|CreateDXGIFactory[A-Za-z0-9]*|IDXGISwapChain|ID3D11[A-Za-z0-9_]*|Direct3D|OpenGL|memserver_texture_queue_processor|memserver|texture_queue|gps_screen|dashboard_screen|screen_[a-z0-9_]+|render_[a-z0-9_]+)'
+    $stringPattern = '(?i)(d3d11\.dll|dxgi\.dll|opengl32\.dll|D3D11CreateDevice|CreateDXGIFactory[A-Za-z0-9]*|IDXGISwapChain|ID3D11[A-Za-z0-9_]*|Direct3D|OpenGL|memserver_texture_queue_processor|memserver|texture_queue|gps_screen|dashboard_screen|screen_[a-z0-9_]+|render_[a-z0-9_]+)'
     foreach ($match in [regex]::Matches($asciiText, $stringPattern)) {
         $offset = [long]$match.Index
         $sectionName = 'header'
