@@ -61,7 +61,7 @@ public sealed class CurPlayScreenModInstaller
         {
             return new(false, "Архивы игры не соответствуют ожидаемому формату ETS2 1.43: " + ex.Message);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or FormatException or OverflowException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or FormatException or OverflowException)
         {
             return new(false, "Не удалось собрать мод штатного экрана CurPlay: " + ex.Message);
         }
