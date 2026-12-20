@@ -131,12 +131,10 @@ try {
                             continue
                         }
                     }
-                    {
-                        $hintNameOffset = Convert-RvaToOffset ([long]$value)
-                        if ($hintNameOffset -ge 0) {
-                            $func = Read-AsciiZ ($hintNameOffset + 2)
-                            if ($func) { $imports.Add("  $func") }
-                        }
+                    $hintNameOffset = Convert-RvaToOffset ([long]$value)
+                    if ($hintNameOffset -ge 0) {
+                        $func = Read-AsciiZ ($hintNameOffset + 2)
+                        if ($func) { $imports.Add("  $func") }
                     }
                 }
             }
