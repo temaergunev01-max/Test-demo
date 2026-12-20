@@ -3,6 +3,14 @@ package com.curplay
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.content.ComponentName
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -30,6 +38,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.NavigateBefore
 import androidx.compose.material.icons.filled.NavigateNext
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -62,11 +71,99 @@ private val Muted = Color(0xFF8FA2B5)
 private val White = Color(0xFFF3F7FB)
 
 class MainActivity : ComponentActivity() {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mediaManager by lazy { getSystemService(MEDIA_SESSION_SERVICE) as MediaSessionManager }
+    private var activeController: MediaController? = null
+    private var sessionsListenerRegistered = false
+    private var mediaTitle by mutableStateOf("Медиаплеер не подключён")
+    private var mediaArtist by mutableStateOf("Разрешите доступ к медиасеансам")
+    private var mediaPlaying by mutableStateOf(false)
+    private var hasMediaSession by mutableStateOf(false)
+    private val controllerCallback = object : MediaController.Callback() {
+        override fun onMetadataChanged(metadata: MediaMetadata?) { updateMetadata(metadata) }
+        override fun onPlaybackStateChanged(state: PlaybackState?) { mediaPlaying = state?.state == PlaybackState.STATE_PLAYING }
+        override fun onSessionDestroyed() {
+            activeController = null
+            hasMediaSession = false
+            mediaTitle = "Нет активного воспроизведения"
+            mediaArtist = "Запустите музыку в приложении"
+        }
+    }
+    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        mainHandler.post { selectMediaSession(controllers.orEmpty()) }
+    }
+    private fun hasMediaAccess(): Boolean =
+        Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true
+
+    private fun refreshMediaSessions() {
+        if (!hasMediaAccess()) {
+            hasMediaSession = false
+            mediaTitle = "Медиаплеер не подключён"
+            mediaArtist = "Нажмите, чтобы выдать разрешение"
+            return
+        }
+        try {
+            selectMediaSession(mediaManager.getActiveSessions(ComponentName(this, CurPlayNotificationListener::class.java)))
+        } catch (_: SecurityException) { hasMediaSession = false }
+    }
+    private fun selectMediaSession(controllers: List<MediaController>) {
+        val next = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
+            ?: controllers.firstOrNull()
+        if (activeController?.sessionToken != next?.sessionToken) {
+            activeController?.unregisterCallback(controllerCallback)
+            activeController = next
+            activeController?.registerCallback(controllerCallback, mainHandler)
+        }
+        hasMediaSession = next != null
+        updateMetadata(next?.metadata)
+        mediaPlaying = next?.playbackState?.state == PlaybackState.STATE_PLAYING
+        if (next == null) {
+            mediaTitle = "Нет активного воспроизведения"
+            mediaArtist = "Запустите музыку в приложении"
+        }
+    }
+    private fun updateMetadata(metadata: MediaMetadata?) {
+        mediaTitle = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: "Неизвестный трек"
+        mediaArtist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() } ?: "Неизвестный исполнитель"
+    }
+    private fun requestMediaAccess() {
+        runCatching { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+    }
+    private fun mediaPrevious() { runCatching { activeController?.transportControls?.skipToPrevious() } }
+    private fun mediaNext() { runCatching { activeController?.transportControls?.skipToNext() } }
+    private fun mediaTogglePlayback() {
+        runCatching {
+            val controls = activeController?.transportControls ?: return
+            if (mediaPlaying) controls.pause() else controls.play()
+        }
+    }
+    override fun onStart() {
+        super.onStart()
+        if (hasMediaAccess() && !sessionsListenerRegistered) {
+            runCatching {
+                mediaManager.addOnActiveSessionsChangedListener(
+                    sessionsListener, ComponentName(this, CurPlayNotificationListener::class.java), mainHandler
+                )
+                sessionsListenerRegistered = true
+            }
+        }
+        refreshMediaSessions()
+    }
+    override fun onStop() {
+        if (sessionsListenerRegistered) {
+            runCatching { mediaManager.removeOnActiveSessionsChangedListener(sessionsListener) }
+            sessionsListenerRegistered = false
+        }
+        activeController?.unregisterCallback(controllerCallback)
+        activeController = null
+        super.onStop()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(11, 17, 25)
         window.navigationBarColor = android.graphics.Color.rgb(11, 17, 25)
-        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser) }
+        setContent { CurPlayApp(::launchMaps, ::launchVk, ::launchBrowser, mediaTitle, mediaArtist, mediaPlaying, hasMediaSession, ::mediaPrevious, ::mediaTogglePlayback, ::mediaNext, ::requestMediaAccess) }
     }
 
     private fun launchMaps() {
@@ -92,7 +189,9 @@ private data class NavItem(val title: String, val icon: ImageVector)
 private fun CurPlayApp(
     onMaps: () -> Unit,
     onVk: () -> Unit,
-    onBrowser: () -> Unit
+    onBrowser: () -> Unit,
+    mediaTitle: String, mediaArtist: String, mediaPlaying: Boolean, hasMediaSession: Boolean,
+    onPrevious: () -> Unit, onTogglePlayback: () -> Unit, onNext: () -> Unit, onConnectMedia: () -> Unit
 ) {
     val items = listOf(
         NavItem("Главная", Icons.Default.Home),
@@ -105,8 +204,6 @@ private fun CurPlayApp(
         NavItem("Настройки", Icons.Default.Settings)
     )
     var selected by remember { mutableIntStateOf(0) }
-    var trackIndex by remember { mutableIntStateOf(1) }
-    var isPlaying by remember { mutableStateOf(false) }
     val time = remember { LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")) }
 
     MaterialTheme {
@@ -176,12 +273,9 @@ private fun CurPlayApp(
                         }
                         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             MusicCard(
-                                trackIndex = trackIndex,
-                                playing = isPlaying,
-                                onPrevious = { trackIndex = (trackIndex - 1).coerceAtLeast(1) },
-                                onPlay = { isPlaying = !isPlaying },
-                                onNext = { trackIndex++ },
-                                modifier = Modifier.weight(1.25f)
+                                title = mediaTitle, artist = mediaArtist, playing = mediaPlaying,
+                                connected = hasMediaSession, onPrevious = onPrevious, onPlay = onTogglePlayback,
+                                onNext = onNext, onConnect = onConnectMedia, modifier = Modifier.weight(1.25f)
                             )
                             Row(Modifier.weight(0.75f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 MiniTile("РАДИО", Icons.Default.Radio, Modifier.weight(1f)) { selected = 3 }
@@ -228,10 +322,12 @@ private fun MiniTile(title: String, icon: ImageVector, modifier: Modifier, onCli
     }
 }
 
+
 @Composable
 private fun MusicCard(
-    trackIndex: Int, playing: Boolean, onPrevious: () -> Unit, onPlay: () -> Unit,
-    onNext: () -> Unit, modifier: Modifier
+    title: String, artist: String, playing: Boolean, connected: Boolean,
+    onPrevious: () -> Unit, onPlay: () -> Unit, onNext: () -> Unit,
+    onConnect: () -> Unit, modifier: Modifier
 ) {
     Column(modifier.clip(RoundedCornerShape(20.dp)).background(Panel).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
@@ -239,16 +335,19 @@ private fun MusicCard(
             Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
             Text("МУЗЫКА", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text(if (connected) "MEDIA" else "НЕ ПОДКЛЮЧЕНО",
+                color = if (connected) Color(0xFF45D39A) else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(76.dp).clip(RoundedCornerShape(14.dp)).background(PanelLight),
-                contentAlignment = Alignment.Center) {
+            Box(Modifier.size(76.dp).clip(RoundedCornerShape(14.dp)).background(PanelLight), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.MusicNote, null, tint = Accent, modifier = Modifier.size(35.dp))
             }
             Spacer(Modifier.width(12.dp))
-            Column {
-                Text("CurPlay Player", color = White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text("Трек #$trackIndex • Источник не выбран", color = Muted, fontSize = 10.sp)
+            Column(Modifier.weight(1f)) {
+                Text(title, color = White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                Text(artist, color = Muted, fontSize = 10.sp, maxLines = 1)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -257,13 +356,17 @@ private fun MusicCard(
             }
             Spacer(Modifier.width(16.dp))
             Surface(onClick = onPlay, color = Accent, shape = CircleShape) {
-                Icon(Icons.Default.PlayArrow, if (playing) "Пауза" else "Воспроизвести",
-                    tint = Background, modifier = Modifier.padding(10.dp).size(28.dp))
+                Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    if (playing) "Пауза" else "Воспроизвести", tint = Background, modifier = Modifier.padding(10.dp).size(28.dp))
             }
             Spacer(Modifier.width(16.dp))
             Surface(onClick = onNext, color = PanelLight, shape = CircleShape) {
                 Icon(Icons.Default.NavigateNext, "Следующий трек", tint = White, modifier = Modifier.padding(8.dp).size(24.dp))
             }
+        }
+        if (!connected) {
+            Text("Подключить управление медиаплеером", color = Accent, fontSize = 11.sp,
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onConnect).padding(top = 2.dp))
         }
     }
 }
