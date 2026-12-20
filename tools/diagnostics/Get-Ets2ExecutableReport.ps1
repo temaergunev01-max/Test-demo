@@ -22,9 +22,9 @@ function Read-UInt32At([long]$Offset) {
     $stream.Position = $Offset
     return $reader.ReadUInt32()
 }
-function Read-UInt64At([long]$Offset) {
+function Read-Int64At([long]$Offset) {
     $stream.Position = $Offset
-    return $reader.ReadUInt64()
+    return $reader.ReadInt64()
 }
 function Read-AsciiZ([long]$Offset) {
     $stream.Position = $Offset
@@ -116,12 +116,22 @@ try {
                 for ($t = 0; $t -lt 20000; $t++) {
                     $to = $thunkOffset + ($t * $thunkSize)
                     if (($to + $thunkSize) -gt $bytes.Length) { break }
-                    $value = if ($thunkSize -eq 8) { Read-UInt64At $to } else { [uint64](Read-UInt32At $to) }
-                    if ($value -eq 0) { break }
-                    $ordinalFlag = if ($thunkSize -eq 8) { [uint64]::Parse('9223372036854775808') } else { [uint64]::Parse('2147483648') }
-                    if (($value -band $ordinalFlag) -ne 0) {
-                        $imports.Add(('  ordinal #{0}' -f ($value -band 0xFFFF)))
+                    if ($thunkSize -eq 8) {
+                        $value = Read-Int64At $to
+                        if ($value -eq 0) { break }
+                        if ($value -lt 0) {
+                            $imports.Add(('  ordinal #{0}' -f ($value -band 0xFFFF)))
+                            continue
+                        }
                     } else {
+                        $value = [long](Read-UInt32At $to)
+                        if ($value -eq 0) { break }
+                        if (($value -band 0x80000000L) -ne 0) {
+                            $imports.Add(('  ordinal #{0}' -f ($value -band 0xFFFF)))
+                            continue
+                        }
+                    }
+                    {
                         $hintNameOffset = Convert-RvaToOffset ([long]$value)
                         if ($hintNameOffset -ge 0) {
                             $func = Read-AsciiZ ($hintNameOffset + 2)
