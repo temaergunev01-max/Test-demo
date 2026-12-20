@@ -45,7 +45,7 @@ public sealed class Ets2TelemetryInstaller
             $bridgeSource = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{bridgeSourceEncoded}}'))
             $result = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{resultPathEncoded}}'))
             try {
-                $pluginDir = Join-Path $game 'bin\\{{gameBin}}\\plugins'
+                $pluginDir = Join-Path $game 'bin\{{gameBin}}\plugins'
                 New-Item -ItemType Directory -Path $pluginDir -Force | Out-Null
 
                 $items = @(
