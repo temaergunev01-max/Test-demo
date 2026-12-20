@@ -506,6 +506,7 @@ public partial class MainWindow : Window
     {
         var settings = _settingsService.Load();
         ApplyTheme(settings.Theme);
+        ApplyRadioSkin(settings.RadioSkin);
         if (settings.FullscreenMode)
         {
             WindowStyle = WindowStyle.None;
@@ -537,6 +538,38 @@ public partial class MainWindow : Window
         SetBrush("AccentBrush", palette[3]);
         SetBrush("MutedBrush", palette[4]);
         SetBrush("TextBrush", palette[5]);
+    }
+
+    private void ApplyRadioSkin(string skin)
+    {
+        var palette = skin switch
+        {
+            "Classic" => new[] { "#111315", "#202326", "#303438", "#E6A84A", "#A9A39A", "#F5F0E7" },
+            "Minimal" => new[] { "#05090D", "#0A1118", "#101B24", "#66D9C5", "#78909C", "#E8F1F5" },
+            _ => new[] { "#090F18", "#0D1723", "#142333", "#58D6B4", "#91A5B8", "#F2F5F7" }
+        };
+
+        // Local page resources make the selected head-unit skin independent
+        // from the overall CurPlay desktop theme.
+        SetPageBrush("BackgroundBrush", palette[0]);
+        SetPageBrush("SidebarBrush", palette[1]);
+        SetPageBrush("PanelBrush", palette[2]);
+        SetPageBrush("AccentBrush", palette[3]);
+        SetPageBrush("MutedBrush", palette[4]);
+        SetPageBrush("TextBrush", palette[5]);
+        RadioPage.Background = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(palette[0])!);
+
+        RadioNowPlayingText.FontSize = skin == "Minimal" ? 22 : skin == "Classic" ? 25 : 27;
+        RadioNowPlayingText.FontFamily = new System.Windows.Media.FontFamily(
+            skin == "Classic" ? "Consolas" : "Segoe UI");
+        RadioGenreText.FontFamily = RadioNowPlayingText.FontFamily;
+    }
+
+    private void SetPageBrush(string key, string color)
+    {
+        if (System.Windows.Media.ColorConverter.ConvertFromString(color) is System.Windows.Media.Color parsed)
+            RadioPage.Resources[key] = new System.Windows.Media.SolidColorBrush(parsed);
     }
 
     private void SetBrush(string key, string color)
