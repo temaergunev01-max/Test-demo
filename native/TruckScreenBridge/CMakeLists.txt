@@ -6,6 +6,8 @@ target_compile_definitions(CurPlayFrameReader PRIVATE WIN32_LEAN_AND_MEAN NOMINM
 target_include_directories(CurPlayFrameReader PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 add_executable(CurPlayFrameReaderTests FrameReaderTests.cpp)
 target_compile_features(CurPlayFrameReaderTests PRIVATE cxx_std_17)
+target_compile_definitions(CurPlayFrameReaderTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(CurPlayFrameReaderTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(CurPlayFrameReaderTests PRIVATE CurPlayFrameReader)
 enable_testing()
 add_test(NAME CurPlayFrameReaderProtocol COMMAND CurPlayFrameReaderTests)
