@@ -118,7 +118,7 @@ try {
                     if (($to + $thunkSize) -gt $bytes.Length) { break }
                     $value = if ($thunkSize -eq 8) { Read-UInt64At $to } else { [uint64](Read-UInt32At $to) }
                     if ($value -eq 0) { break }
-                    $ordinalFlag = if ($thunkSize -eq 8) { [uint64]0x8000000000000000 } else { [uint64]0x80000000 }
+                    $ordinalFlag = if ($thunkSize -eq 8) { [uint64]::Parse('9223372036854775808') } else { [uint64]::Parse('2147483648') }
                     if (($value -band $ordinalFlag) -ne 0) {
                         $imports.Add(('  ordinal #{0}' -f ($value -band 0xFFFF)))
                     } else {
