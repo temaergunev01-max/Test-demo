@@ -41,6 +41,8 @@ std::uint32_t g_lastSequence = 0;
 ULONGLONG g_lastReadAt = 0;
 bool g_initialized = false;
 bool g_minhookOwned = false;
+void* g_createTextureTarget = nullptr;
+void* g_psSetResourcesTarget = nullptr;
 bridge::FrameReader g_frameReader;
 std::vector<std::uint8_t> g_framePixels;
 
@@ -231,6 +233,8 @@ bool InitializeScreenRenderer() noexcept {
     void** contextVtable = *reinterpret_cast<void***>(context);
     void* createTextureTarget = deviceVtable[kDeviceCreateTexture2DSlot];
     void* psSetResourcesTarget = contextVtable[kContextPsSetShaderResourcesSlot];
+    g_createTextureTarget = createTextureTarget;
+    g_psSetResourcesTarget = psSetResourcesTarget;
 
     MH_STATUS createStatus = MH_CreateHook(
         createTextureTarget, reinterpret_cast<void*>(&HookCreateTexture2D),
@@ -247,6 +251,8 @@ bool InitializeScreenRenderer() noexcept {
         if (psStatus == MH_OK) { MH_DisableHook(psSetResourcesTarget); MH_RemoveHook(psSetResourcesTarget); }
         g_originalCreateTexture2D = nullptr;
         g_originalPsSetShaderResources = nullptr;
+        g_createTextureTarget = nullptr;
+        g_psSetResourcesTarget = nullptr;
         context->Release();
         device->Release();
         if (g_minhookOwned) { MH_Uninitialize(); g_minhookOwned = false; }
@@ -263,27 +269,16 @@ bool InitializeScreenRenderer() noexcept {
 void ShutdownScreenRenderer() noexcept {
     if (!g_initialized) return;
 
-    // The target entry points are the functions in d3d11.dll, obtained from the temporary object's vtables.
-    // Recreate a temporary device to retrieve the same shared vtable entries for removal.
-    ID3D11Device* device = nullptr;
-    ID3D11DeviceContext* context = nullptr;
-    D3D_FEATURE_LEVEL featureLevel{};
-    const HRESULT hr = D3D11CreateDevice(
-        nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0,
-        D3D11_SDK_VERSION, &device, &featureLevel, &context);
-
-    if (SUCCEEDED(hr) && device && context) {
-        void** deviceVtable = *reinterpret_cast<void***>(device);
-        void** contextVtable = *reinterpret_cast<void***>(context);
-        void* createTextureTarget = deviceVtable[kDeviceCreateTexture2DSlot];
-        void* psSetResourcesTarget = contextVtable[kContextPsSetShaderResourcesSlot];
-        MH_DisableHook(psSetResourcesTarget);
-        MH_DisableHook(createTextureTarget);
-        MH_RemoveHook(psSetResourcesTarget);
-        MH_RemoveHook(createTextureTarget);
+    if (g_psSetResourcesTarget) {
+        MH_DisableHook(g_psSetResourcesTarget);
+        MH_RemoveHook(g_psSetResourcesTarget);
+        g_psSetResourcesTarget = nullptr;
     }
-    if (context) context->Release();
-    if (device) device->Release();
+    if (g_createTextureTarget) {
+        MH_DisableHook(g_createTextureTarget);
+        MH_RemoveHook(g_createTextureTarget);
+        g_createTextureTarget = nullptr;
+    }
 
     g_originalCreateTexture2D = nullptr;
     g_originalPsSetShaderResources = nullptr;
