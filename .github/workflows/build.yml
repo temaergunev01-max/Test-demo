@@ -15,8 +15,45 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Checkout
+      - name: Checkout CurPlay
         uses: actions/checkout@v4
+
+      - name: Checkout SCS telemetry plugin source
+        uses: actions/checkout@v4
+        with:
+          repository: BreadJS/scs-sdk-plugin
+          ref: fca999aa90b83e30073f88da56acf49d524e86db
+          path: telemetry-source
+
+      - name: Build SCS telemetry plugin (x64)
+        shell: pwsh
+        run: |
+          cmake -B telemetry-build-x64 -S telemetry-source -G "Visual Studio 17 2022" -A x64
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for telemetry x64." }
+          cmake --build telemetry-build-x64 --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Telemetry plugin build failed for x64." }
+          $dll = Get-ChildItem -Path telemetry-build-x64 -Filter "scs-telemetry.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "The x64 telemetry DLL was not produced." }
+          New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry/win-x64" | Out-Null
+          Copy-Item $dll.FullName "CurPlay/Assets/Telemetry/win-x64/scs-telemetry.dll" -Force
+
+      - name: Build SCS telemetry plugin (x86)
+        shell: pwsh
+        run: |
+          cmake -B telemetry-build-x86 -S telemetry-source -G "Visual Studio 17 2022" -A Win32
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed for telemetry x86." }
+          cmake --build telemetry-build-x86 --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "Telemetry plugin build failed for x86." }
+          $dll = Get-ChildItem -Path telemetry-build-x86 -Filter "scs-telemetry.dll" -Recurse | Select-Object -First 1
+          if (-not $dll) { throw "The x86 telemetry DLL was not produced." }
+          New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry/win-x86" | Out-Null
+          Copy-Item $dll.FullName "CurPlay/Assets/Telemetry/win-x86/scs-telemetry.dll" -Force
+
+      - name: Include third-party license
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "CurPlay/Assets/Telemetry" | Out-Null
+          Copy-Item "telemetry-source/LICENSE" "CurPlay/Assets/Telemetry/LICENSE-SCS-Telemetry.txt" -Force
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4

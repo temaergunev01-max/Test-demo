@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _gameStatusTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly Ets2TelemetryService _telemetryService = new();
+    private readonly Ets2TelemetryInstaller _telemetryInstaller = new();
     private readonly DispatcherTimer _playbackTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private bool _updatingPlaybackProgress;
     private bool _browserInitialized;
@@ -773,14 +774,12 @@ public partial class MainWindow : Window
 
         if (pluginPath is null)
         {
-            TelemetryConnectionText.Text = "ПЛАГИН ТЕЛЕМЕТРИИ НЕ НАЙДЕН";
+            TelemetryConnectionText.Text = "ТЕЛЕМЕТРИЯ НЕ УСТАНОВЛЕНА";
             TelemetrySpeedText.Text = "—";
             TelemetryRpmText.Text = "—";
             TelemetryGearText.Text = "—";
             TelemetryFuelText.Text = "—";
-            TelemetryRouteText.Text = string.IsNullOrWhiteSpace(gamePath)
-                ? "Сначала укажи папку ETS2 в настройках CurPlay."
-                : "Файл scs-telemetry.dll не найден. Ожидаемый путь: bin\\win_x64\\plugins\\scs-telemetry.dll (или win_x86).";
+            TelemetryRouteText.Text = "Нажми «Установить телеметрию» — CurPlay сам добавит плагин в папку ETS2.";
             return;
         }
 
@@ -791,7 +790,7 @@ public partial class MainWindow : Window
             TelemetryRpmText.Text = "—";
             TelemetryGearText.Text = "—";
             TelemetryFuelText.Text = "—";
-            TelemetryRouteText.Text = "Плагин обнаружен. Запусти ETS2 и проверь, что игра активировала SCS Telemetry SDK.";
+            TelemetryRouteText.Text = "Плагин установлен. Запусти ETS2 или загрузи профиль, чтобы появились данные.";
             return;
         }
 
@@ -809,6 +808,41 @@ public partial class MainWindow : Window
         TelemetryRouteText.Text = data.NavigationDistanceKm > 0
             ? $"До точки навигации: {data.NavigationDistanceKm:0.0} км  •  Лимит: {data.SpeedLimitKmh:0} км/ч"
             : $"Координаты игры: X {data.PositionX:0}, Z {data.PositionZ:0}";
+    }
+
+    private async void InstallTelemetry_Click(object sender, RoutedEventArgs e)
+    {
+        var gamePath = _settingsService.Load().Ets2InstallPath;
+        if (string.IsNullOrWhiteSpace(gamePath))
+        {
+            MessageBox.Show("Сначала укажи корневую папку Euro Truck Simulator 2 в настройках CurPlay.",
+                "CurPlay", MessageBoxButton.OK, MessageBoxImage.Information);
+            OpenSettings();
+            return;
+        }
+
+        var button = sender as Button;
+        if (button is not null)
+        {
+            button.IsEnabled = false;
+            button.Content = "УСТАНОВКА...";
+        }
+
+        try
+        {
+            var result = await _telemetryInstaller.InstallAsync(gamePath);
+            MessageBox.Show(result.Message, "CurPlay — телеметрия",
+                MessageBoxButton.OK, result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
+            RefreshTelemetry();
+        }
+        finally
+        {
+            if (button is not null)
+            {
+                button.IsEnabled = true;
+                button.Content = "УСТАНОВИТЬ ТЕЛЕМЕТРИЮ";
+            }
+        }
     }
 
     private void LaunchGame_Click(object sender, RoutedEventArgs e)

@@ -42,14 +42,14 @@ public sealed class Ets2TelemetryService : IDisposable
             snapshot = new Ets2TelemetrySnapshot
             {
                 IsPaused = _buffer[4] != 0,
-                SpeedKmh = ReadFloat(1748) * 3.6f,
-                Rpm = ReadFloat(1752),
-                FuelLitres = ReadFloat(1800),
-                NavigationDistanceKm = ReadFloat(1860),
-                SpeedLimitKmh = ReadFloat(1868) * 3.6f,
-                Gear = BitConverter.ToInt32(_buffer, 704),
-                PositionX = ReadDouble(2300),
-                PositionZ = ReadDouble(2316)
+                SpeedKmh = ReadFloat(944) * 3.6f,
+                Rpm = ReadFloat(948),
+                FuelLitres = ReadFloat(996),
+                NavigationDistanceKm = ReadFloat(1056),
+                SpeedLimitKmh = ReadFloat(1064) * 3.6f,
+                Gear = BitConverter.ToInt32(_buffer, 504),
+                PositionX = ReadDouble(2200),
+                PositionZ = ReadDouble(2216)
             };
             return true;
         }
