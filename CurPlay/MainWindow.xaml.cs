@@ -841,6 +841,7 @@ public partial class MainWindow : Window
         if (settingsWindow.ShowDialog() == true)
         {
             LoadAppearanceAndMusic();
+            _truckScreenWindow?.RefreshSkin();
             RefreshGameStatus();
         }
     }

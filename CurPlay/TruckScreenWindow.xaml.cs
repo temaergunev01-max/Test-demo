@@ -9,16 +9,28 @@ namespace CurPlay;
 public partial class TruckScreenWindow : Window
 {
     private readonly Ets2TelemetryService _telemetry = new();
+    private readonly SettingsService _settingsService = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private string _currentSkin = string.Empty;
 
     public TruckScreenWindow()
     {
         InitializeComponent();
-        ApplySkin(new SettingsService().Load().RadioSkin);
+        RefreshSkin();
         _timer.Tick += (_, _) => RefreshTelemetry();
         Loaded += (_, _) => RefreshTelemetry();
         Closed += (_, _) => { _timer.Stop(); _telemetry.Dispose(); };
         _timer.Start();
+    }
+
+    public void RefreshSkin()
+    {
+        var skin = _settingsService.Load().RadioSkin;
+        if (string.Equals(skin, _currentSkin, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        _currentSkin = skin;
+        ApplySkin(skin);
     }
 
     private void ApplySkin(string skin)
@@ -59,18 +71,34 @@ public partial class TruckScreenWindow : Window
 
     private void RefreshTelemetry()
     {
+        RefreshSkin();
+
         if (!_telemetry.TryRead(out Ets2TelemetrySnapshot? data) || data is null)
         {
             ConnectionText.Text = "ETS2 · ОЖИДАНИЕ";
+            SpeedText.Text = "—";
+            GearText.Text = "—";
+            RpmText.Text = "—";
+            FuelText.Text = "—";
+            RouteText.Text = "Маршрут не получен";
+            SpeedLimitText.Text = "— км/ч";
             return;
         }
 
         ConnectionText.Text = data.IsPaused ? "ETS2 · ПАУЗА" : "ETS2 · ПОДКЛЮЧЕНО";
         SpeedText.Text = Math.Max(0, data.SpeedKmh).ToString("0");
-        GearText.Text = data.Gear.ToString();
+        GearText.Text = data.Gear switch
+        {
+            -1 => "R",
+            0 => "N",
+            > 0 => data.Gear.ToString(),
+            _ => "—"
+        };
         RpmText.Text = Math.Max(0, data.Rpm).ToString("0");
         FuelText.Text = Math.Max(0, data.FuelLitres).ToString("0") + " л";
-        RouteText.Text = Math.Max(0, data.NavigationDistanceKm).ToString("0.0") + " км";
+        RouteText.Text = data.NavigationDistanceKm > 0.01f
+            ? data.NavigationDistanceKm.ToString("0.0") + " км"
+            : "Маршрут не задан";
         SpeedLimitText.Text = Math.Max(0, data.SpeedLimitKmh).ToString("0") + " км/ч";
     }
 
