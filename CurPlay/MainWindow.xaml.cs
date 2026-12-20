@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly List<string> _musicFiles = [];
     private readonly List<MusicTrack> _musicTracks = [];
     private int _currentTrackIndex = -1;
+    private Task<string>? _musiMuXSetupTask;
 
     public MainWindow()
     {
@@ -30,7 +31,11 @@ public partial class MainWindow : Window
         LoadAppearanceAndMusic();
         _gameStatusTimer.Tick += (_, _) => RefreshGameStatus();
         _playbackTimer.Tick += (_, _) => UpdatePlaybackProgress();
-        Loaded += (_, _) => RefreshGameStatus();
+        Loaded += (_, _) =>
+        {
+            RefreshGameStatus();
+            _ = PrepareMusiMuXAsync();
+        };
         Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); };
         _gameStatusTimer.Start();
     }
@@ -248,43 +253,45 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LaunchMusiMuX()
+    private Task<string> EnsureMusiMuXAsync()
     {
-        var settings = _settingsService.Load();
-        var executable = settings.MusiMuXPath;
-
-        if (string.IsNullOrWhiteSpace(executable) || !File.Exists(executable))
+        if (_musiMuXSetupTask is null)
         {
-            var dialog = new OpenFileDialog
-            {
-                Title = "Выбери установленный MusiMuX.exe",
-                Filter = "MusiMuX (MusiMuX.exe)|MusiMuX.exe|Программы (*.exe)|*.exe",
-                CheckFileExists = true,
-                Multiselect = false
-            };
-
-            if (dialog.ShowDialog(this) != true)
-            {
-                MessageBox.Show(
-                    "Сначала установи MusiMuX из официального источника, затем выбери файл MusiMuX.exe.",
-                    "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            executable = dialog.FileName;
-            if (!string.Equals(Path.GetFileName(executable), "MusiMuX.exe", StringComparison.OrdinalIgnoreCase))
-            {
-                MessageBox.Show("Выбран не MusiMuX.exe. Укажи исполняемый файл MusiMuX.",
-                    "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            settings.MusiMuXPath = executable;
-            _settingsService.Save(settings);
+            var settings = _settingsService.Load();
+            _musiMuXSetupTask = MusiMuXInstaller.EnsureInstalledAsync(settings.MusiMuXPath);
         }
 
+        return _musiMuXSetupTask;
+    }
+
+    private async Task PrepareMusiMuXAsync()
+    {
         try
         {
+            var executable = await EnsureMusiMuXAsync();
+            var settings = _settingsService.Load();
+            if (!string.Equals(settings.MusiMuXPath, executable, StringComparison.OrdinalIgnoreCase))
+            {
+                settings.MusiMuXPath = executable;
+                _settingsService.Save(settings);
+            }
+        }
+        catch
+        {
+            // Startup remains quiet if the network is unavailable.
+            // Clicking MusiMuX will show the actionable error instead.
+        }
+    }
+
+    private async void LaunchMusiMuX()
+    {
+        try
+        {
+            var executable = await EnsureMusiMuXAsync();
+            var settings = _settingsService.Load();
+            settings.MusiMuXPath = executable;
+            _settingsService.Save(settings);
+
             Process.Start(new ProcessStartInfo(executable)
             {
                 UseShellExecute = true,
@@ -293,8 +300,9 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Не удалось запустить MusiMuX: " + ex.Message,
-                "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(
+                "Не удалось автоматически загрузить или установить MusiMuX. Проверь подключение к интернету и попробуй снова.\n\n" + ex.Message,
+                "MusiMuX", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
