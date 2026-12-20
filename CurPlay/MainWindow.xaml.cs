@@ -23,18 +23,20 @@ public partial class MainWindow : Window
     private readonly List<string> _musicFiles = [];
     private readonly List<MusicTrack> _musicTracks = [];
     private int _currentTrackIndex = -1;
+    private readonly List<RadioStation> _radioStations = new();
 
     public MainWindow()
     {
         InitializeComponent();
         LoadAppearanceAndMusic();
+        InitializeRadioStations();
         _gameStatusTimer.Tick += (_, _) => RefreshGameStatus();
         _playbackTimer.Tick += (_, _) => UpdatePlaybackProgress();
         Loaded += (_, _) =>
         {
             RefreshGameStatus();
         };
-        Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); };
+        Closed += (_, _) => { _gameStatusTimer.Stop(); _playbackTimer.Stop(); RadioPlayer.Stop(); };
         _gameStatusTimer.Start();
     }
 
@@ -60,9 +62,9 @@ public partial class MainWindow : Window
             "Главная" => "Мультимедиа-панель для твоего грузовика",
             "Карты" => "Игровая карта ETS2 и навигация",
             "Музыка" => "Локальный плеер — музыка без подписки",
-            "VK Музыка" => "Онлайн-музыка внутри CurPlay",
-            "Радио" => "Онлайн-радио внутри CurPlay",
-            "VK Видео" => "Отдельный раздел VK Видео",
+            "VK Музыка" => "Музыкальное приложение CurPlay",
+            "Радио" => "Собственный каталог и аудиоплеер CurPlay",
+            "VK Видео" => "Видеоприложение CurPlay",
             "Браузер" => "Интернет-браузер CurPlay",
             "Погода" => "Погодная панель CurPlay",
             _ => "Мультимедиа-панель CurPlay"
@@ -79,12 +81,8 @@ public partial class MainWindow : Window
 
         if (page == "Браузер")
             _ = NavigateToPageAsync(page);
-        else if (page == "Радио")
-            _ = NavigateServiceAsync(RadioBrowser, "https://top-radio.ru", "радио");
-        else if (page == "VK Видео")
-            _ = NavigateServiceAsync(VideoBrowser, "https://vkvideo.ru", "VK Видео");
-        else if (page == "VK Музыка")
-            _ = NavigateServiceAsync(OnlineMusicBrowser, "https://vk.com/music", "VK Музыка");
+        if (page == "Радио")
+            RadioStationsList.SelectedIndex = -1;
     }
 
     private static string GetPageUrl(string page) => page switch
@@ -228,6 +226,72 @@ public partial class MainWindow : Window
                 $"Не удалось открыть {serviceName} внутри CurPlay. Проверь наличие Microsoft Edge WebView2 Runtime и подключение к интернету.\n\n{ex.Message}",
                 "CurPlay", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+
+    private void InitializeRadioStations()
+    {
+        _radioStations.AddRange(new[]
+        {
+            new RadioStation("Радио Ваня", "https://icecast-radiovanya.cdnvideo.ru/radiovanya"),
+            new RadioStation("Русское Радио", "https://rusradio.hostingradio.ru/rusradio96.aacp"),
+            new RadioStation("DFM Дискач 90-х", "https://dfm-disc90.hostingradio.ru/disc9096.aacp"),
+            new RadioStation("Anon.FM", "https://icecast.anon.fm/radio"),
+            new RadioStation("DFM Russian Dance", "https://dfm-dfmrusdance.hostingradio.ru/dfmrusdance96.aacp")
+        });
+        RadioStationsList.ItemsSource = _radioStations;
+    }
+
+    private void RadioStationsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RadioStationsList.SelectedItem is RadioStation station)
+            RadioNowPlayingText.Text = station.Name;
+    }
+
+    private void RadioPlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (RadioStationsList.SelectedItem is not RadioStation station)
+        {
+            RadioStatusText.Text = "Сначала выбери станцию в списке.";
+            return;
+        }
+        try
+        {
+            RadioPlayer.Stop();
+            RadioPlayer.Source = new Uri(station.StreamUrl);
+            RadioPlayer.Play();
+            RadioNowPlayingText.Text = station.Name;
+            RadioStatusText.Text = "Подключаемся к эфиру...";
+        }
+        catch (Exception ex) { RadioStatusText.Text = "Не удалось запустить поток: " + ex.Message; }
+    }
+
+    private void RadioStop_Click(object sender, RoutedEventArgs e)
+    {
+        RadioPlayer.Stop();
+        RadioStatusText.Text = "Воспроизведение остановлено.";
+    }
+
+    private void RadioPlayer_MediaFailed(object sender, ExceptionRoutedEventArgs e)
+    {
+        RadioStatusText.Text = "Поток не поддерживается или временно недоступен. Попробуй другую станцию.";
+    }
+
+    private void VkMusicSearch_Click(object sender, RoutedEventArgs e)
+    {
+        VkMusicStatusText.Text = "Поиск станет доступен после настройки официальной авторизации VK.";
+    }
+
+    private void VkVideoSearch_Click(object sender, RoutedEventArgs e)
+    {
+        VkVideoStatusText.Text = "Поиск станет доступен после настройки официальной авторизации VK.";
+    }
+
+    private sealed class RadioStation
+    {
+        public string Name { get; }
+        public string StreamUrl { get; }
+        public RadioStation(string name, string streamUrl) { Name = name; StreamUrl = streamUrl; }
     }
 
     private void LoadAppearanceAndMusic()
