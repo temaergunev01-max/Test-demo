@@ -13,6 +13,10 @@ public partial class TruckScreenWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private string _currentSkin = string.Empty;
 
+    public event EventHandler? PreviousTrackRequested;
+    public event EventHandler? PlayPauseRequested;
+    public event EventHandler? NextTrackRequested;
+
     public TruckScreenWindow()
     {
         InitializeComponent();
@@ -101,6 +105,17 @@ public partial class TruckScreenWindow : Window
             : "Маршрут не задан";
         SpeedLimitText.Text = Math.Max(0, data.SpeedLimitKmh).ToString("0") + " км/ч";
     }
+
+    public void UpdateNowPlaying(string title, string subtitle, bool isPlaying)
+    {
+        TrackTitleText.Text = string.IsNullOrWhiteSpace(title) ? "Ничего не воспроизводится" : title;
+        TrackSubtitleText.Text = subtitle;
+        PlayPauseScreenButton.Content = isPlaying ? "Ⅱ" : "▶";
+    }
+
+    private void PreviousTrack_Click(object sender, RoutedEventArgs e) => PreviousTrackRequested?.Invoke(this, EventArgs.Empty);
+    private void PlayPause_Click(object sender, RoutedEventArgs e) => PlayPauseRequested?.Invoke(this, EventArgs.Empty);
+    private void NextTrack_Click(object sender, RoutedEventArgs e) => NextTrackRequested?.Invoke(this, EventArgs.Empty);
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }
