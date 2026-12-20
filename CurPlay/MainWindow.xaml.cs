@@ -97,8 +97,11 @@ public partial class MainWindow : Window
             return;
 
         var modPath = Path.Combine(gamePath, "mod", "curplay_screen.scs");
-        var pluginPath = Ets2TelemetryService.FindPluginPath(gamePath);
-        if (!File.Exists(modPath) || pluginPath is null)
+        var telemetryPath = Ets2TelemetryService.FindPluginPath(gamePath);
+        var bridgePath = telemetryPath is null
+            ? null
+            : Path.Combine(Path.GetDirectoryName(telemetryPath)!, "CurPlayScreenBridge.dll");
+        if (!File.Exists(modPath) || bridgePath is null || !File.Exists(bridgePath))
             return;
 
         if (_truckScreenWindow is null)
