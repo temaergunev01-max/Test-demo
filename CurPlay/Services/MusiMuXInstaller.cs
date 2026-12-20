@@ -23,8 +23,18 @@ public static class MusiMuXInstaller
 
     public static async Task<string> EnsureInstalledAsync(string? savedPath = null)
     {
-        var release = await GetLatestReleaseAsync();
         var installedPath = FindInstalledExecutable(savedPath);
+        ReleaseAsset release;
+
+        try
+        {
+            release = await GetLatestReleaseAsync();
+        }
+        catch when (installedPath is not null)
+        {
+            // Keep an already-installed player usable when the network is unavailable.
+            return installedPath;
+        }
 
         if (installedPath is not null && IsSameOrNewerVersion(installedPath, release.Version))
             return installedPath;
@@ -169,14 +179,13 @@ public static class MusiMuXInstaller
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         candidates.Add(Path.Combine(programFiles, "MusiMuX", ProductFileName));
 
-        foreach (var root in new[] { Registry.CurrentUser, Registry.LocalMachine })
+        foreach (var hive in new[] { RegistryHive.CurrentUser, RegistryHive.LocalMachine })
         {
             foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
                 try
                 {
-                    using var baseKey = RegistryKey.OpenBaseKey(root == Registry.CurrentUser
-                        ? RegistryHive.CurrentUser : RegistryHive.LocalMachine, view);
+                    using var baseKey = RegistryKey.OpenBaseKey(hive, view);
                     using var uninstall = baseKey.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
                     if (uninstall is null) continue;
 
