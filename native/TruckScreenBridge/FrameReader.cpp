@@ -2,6 +2,17 @@
 #include <cstring>
 
 namespace curplay::bridge {
+namespace {
+// The sequence field is naturally 4-byte aligned (offset 24). On Windows x86/x64,
+// aligned 32-bit loads are atomic. Keep this mapping read-only: using
+// InterlockedCompareExchange here would require write access to the shared view.
+LONG ReadSequence(const volatile LONG* sequenceAddress) noexcept {
+    const LONG value = *sequenceAddress;
+    MemoryBarrier();
+    return value;
+}
+} // namespace
+
 FrameReader::~FrameReader() { Close(); }
 
 bool FrameReader::Open() noexcept {
@@ -16,8 +27,10 @@ bool FrameReader::Open() noexcept {
 
 bool FrameReader::ReadLatest(std::vector<std::uint8_t>& pixels, FrameInfo& info) noexcept {
     if (!Open()) return false;
-    auto* sequenceAddress = reinterpret_cast<volatile LONG*>(const_cast<std::uint8_t*>(view_ + 24));
-    const LONG before = InterlockedCompareExchange(sequenceAddress, 0, 0);
+    const auto* sequenceAddress =
+        reinterpret_cast<const volatile LONG*>(view_ + offsetof(FrameHeader, sequence));
+
+    const LONG before = ReadSequence(sequenceAddress);
     if (before <= 0 || (before & 1) != 0) return false;
 
     FrameHeader header{};
@@ -31,7 +44,7 @@ bool FrameReader::ReadLatest(std::vector<std::uint8_t>& pixels, FrameInfo& info)
     std::memcpy(pixels.data(), view_ + kHeaderSize, header.frameBytes);
     MemoryBarrier();
 
-    const LONG after = InterlockedCompareExchange(sequenceAddress, 0, 0);
+    const LONG after = ReadSequence(sequenceAddress);
     if (before != after || (after & 1) != 0) return false;
 
     info = { header.width, header.height, header.stride, static_cast<std::uint32_t>(after) };
